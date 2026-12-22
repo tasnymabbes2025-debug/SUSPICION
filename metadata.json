@@ -1,8 +1,0 @@
-{
-  "name": "SUSPICION: The AI Detective",
-  "description": "An interactive noir horror detective game where you interrogate three trapped suspects powered by live AI inside Blackwood Ward before dawn breaks.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}
