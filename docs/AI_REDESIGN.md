@@ -9,7 +9,7 @@ Cette refonte implémente et intègre dans **SUSPICION** uniquement les notions 
 - **Chapitre III — Résolution des problèmes :** recherche adversariale **Minimax** et **élagage Alpha-Beta**.
 - **Chapitre IV — Systèmes experts :** base de faits, base de règles (8 règles SI/ALORS), moteur d'inférence, chaînage avant et chaînage arrière.
 
-Tout le Machine Learning a été **supprimé** du code actif, du Makefile, des tests, du Codex, de l'histoire et de la documentation (`ml.c`, `ml.h`, `scr_labo.c`, anciennes expériences ML, anciens défis ML et captures `08_laboratoire.jpg` à `11_labo_arbre_decision.jpg`). Les utilitaires déterministes de traitement de texte nécessaires au dialogue par mots-clés et à la correction des énigmes ont été isolés dans `code/text_utils.c/.h`.
+Tout le Machine Learning a été **supprimé** du code actif, du Makefile, des tests, du Codex, de l'histoire et de la documentation (`ml.c`, `ml.h`, `scr_labo.c`, anciennes expériences ML, anciens défis ML et captures `08_laboratoire.jpg` à `11_labo_arbre_decision.jpg`). Les utilitaires déterministes de traitement de texte nécessaires au dialogue par mots-clés et à la correction des énigmes ont été isolés dans `code/systems/text_utils.c/.h`.
 
 Aucun algorithme de recherche de chemin (DFS, BFS, A*, Branch and Bound) n'a été ajouté artificiellement.
 
@@ -54,7 +54,7 @@ Alternance des tours :
 1. **MNÉMOSYNE (MAX)** sélectionne un piège légal non encore utilisé (max 3 défis par partie, déclenchés tous les **2 nouveaux indices** découverts).
 2. **Détective (MIN)** choisit une contre-mesure légale. Pour `TRAP_RIDDLE`, le joueur saisit réellement une réponse texte évaluée de manière déterministe par `strategy_check_riddle_answer()` (normalisation UTF-8 + préservation des opérateurs `<`, `>`, `<=`, `>=`, `=`, `≤`, `≥`).
 
-Pour `TRAP_FALSE_LEAD` et `TRAP_CONTRADICTION`, l'interface graphique (`code/scr_strategie.c`) affiche également jusqu'à **3 indices publics déjà découverts** (`nom` et `nom_piece(piece)` uniquement). Elle ne lit jamais `coupable_id`, `Suspect.coupable`, `lieu_reel`, les indices non découverts ni les catégories internes de déclarations (`DECL_VERITE` / `DECL_MENSONGE` / `DECL_AVEU`). Limite assumée : les témoignages publics ne stockant pas de texte verbatim vérifiable par contradiction stratégique, aucun dialogue fictif n'est inventé.
+Pour `TRAP_FALSE_LEAD` et `TRAP_CONTRADICTION`, l'interface graphique (`code/screens/scr_strategie.c`) affiche également jusqu'à **3 indices publics déjà découverts** (`nom` et `nom_piece(piece)` uniquement). Elle ne lit jamais `coupable_id`, `Suspect.coupable`, `lieu_reel`, les indices non découverts ni les catégories internes de déclarations (`DECL_VERITE` / `DECL_MENSONGE` / `DECL_AVEU`). Limite assumée : les témoignages publics ne stockant pas de texte verbatim vérifiable par contradiction stratégique, aucun dialogue fictif n'est inventé.
 
 | Piège | Réponse du détective | Score détective | Score MNÉMOSYNE | Temps | Progression (arbre abstrait) |
 |---|---|---:|---:|---:|---:|
@@ -67,7 +67,7 @@ Pour `TRAP_FALSE_LEAD` et `TRAP_CONTRADICTION`, l'interface graphique (`code/scr
 | Contradiction | Comparer les témoignages | +20 | -10 | 25 s | +3 |
 | Contradiction | Accepter le doute | -10 | +15 | 30 s | -2 |
 
-Les scores sont bornés à **0** minimum (`SCORE_*` et `TIME_COST_*` centralisés dans `code/strategy_game.h`).
+Les scores sont bornés à **0** minimum (`SCORE_*` et `TIME_COST_*` centralisés dans `code/ai/strategy_game.h`).
 
 ## 6. Barème complet et réconciliation arithmétique
 

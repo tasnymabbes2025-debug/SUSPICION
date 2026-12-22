@@ -43,30 +43,55 @@ Le jeu est écrit **entièrement en C (C11)** avec Raylib pour l'interface graph
 Prérequis : `gcc` (C11), `make`, et Raylib 5.x pour la version graphique.
 
 ```bash
-cd code
-make tests           # Suite principale : 18 656 vérifications (logique, système expert, text_utils, lore, codex, Mnémosyne)
-make strategy-tests  # Suite stratégique : 320 vérifications (état public, utilité, énigmes, Minimax vs Alpha-Beta, intégration Game)
-make console         # Version texte interactive -> ./suspicion_console
-make gui             # Version graphique (nécessite Raylib) -> ./suspicion
+# Depuis la racine du dépôt (via Makefile racine qui délègue à code/Makefile) :
+make tests           # Suite principale : 18 656 vérifications (code/tests/tests.c)
+make strategy-tests  # Suite stratégique : 320 vérifications (code/tests/tests_strategy.c)
+make console         # Version texte interactive -> ./code/suspicion_console
+make gui             # Version graphique (nécessite Raylib) -> ./code/suspicion
+make debug           # Compilation debug (-g -O0) -> ./code/debug
+make release         # Compilation release (-O2 -DNDEBUG) -> ./code/release
 ```
 
-Sur Linux, installer Raylib (paquet système ou depuis https://github.com/raysan5/raylib) avant `make gui`. Le dossier `assets/fonts/` doit rester à côté de l'exécutable graphique.
+Sur Linux, installer Raylib (paquet système ou depuis https://github.com/raysan5/raylib) avant `make gui`. Le dossier `code/assets/fonts/` contient les polices OFL et leurs licences ; `theme.c` les recherche automatiquement depuis le dossier de l'exécutable, `code/` ou la racine du dépôt.
 
-## Organisation du code (`code/`)
+## Architecture et organisation du code
 
-| Fichiers | Rôle |
+```text
+SUSPICION/
+├── Makefile                    # Délègue toutes les cibles vers code/Makefile
+├── README.md
+├── code/
+│   ├── main.c                  # Point d'entrée console et graphique (-DUSE_GUI)
+│   ├── Makefile                # Compilation modulaire (-Icore -Iai -Iinvestigation -Iinterface -Isystems)
+│   ├── core/                   # Moteur de jeu principal
+│   │   ├── game.c/.h, structures.h, evidence.c/.h, interrogation.c/.h
+│   ├── ai/                     # IA adversariale, Minimax/Alpha-Beta, système expert et dialogue
+│   │   ├── ai.c/.h, minimax.c/.h, strategy_game.c/.h, mnemo.c/.h
+│   ├── investigation/          # Pipeline d'analyse d'enquête et scores de suspicion
+│   │   └── investigation.c/.h
+│   ├── interface/              # Boucle Raylib, thème graphique, polices et art procédural
+│   │   └── interface.c/.h, ui.h, theme.c/.h, art.c
+│   ├── screens/                # Écrans graphiques dédiés
+│   │   └── scr_enquete.c, scr_lore.c, scr_codex.c, scr_strategie.c
+│   ├── systems/                # Systèmes transversaux (profil, lore, codex, crypto, texte)
+│   │   └── profil.c/.h, lore.c/.h, codex.c/.h, crypto.c/.h, text_utils.c/.h
+│   ├── tests/                  # Suites de tests automatisés
+│   │   └── tests.c, tests_strategy.c
+│   └── assets/fonts/           # Polices OFL et licences
+└── docs/
+    ├── AI_REDESIGN.md          # Conception académique détaillée
+    └── apercu/                 # Captures d'écran de l'application
+```
+
+| Module | Rôle |
 |---|---|
-| `game.c/.h`, `evidence.c/.h`, `interrogation.c/.h` | État de partie, chronomètre, barème anti-abus, indices, interrogatoires |
-| `ai.c/.h`, `investigation.c/.h` | Système expert (base de faits, 8 règles SI/ALORS, chaînage avant/arrière, arbre de décision) |
-| `strategy_game.c/.h` | État public `StrategyState`, pièges, contre-mesures, énigmes déterministes, barème centralisé |
-| `minimax.c/.h` | Recherche adversariale Minimax et élagage Alpha-Beta (profondeur 6 par défaut) |
-| `text_utils.c/.h` | Utilitaires déterministes de texte (normalisation UTF-8, mots vides, jetons, Levenshtein) |
-| `mnemo.c/.h` | Dialogue de Mnémosyne par mots-clés et règles (aucun ML) |
-| `crypto.c/.h` | Chiffrements César, clôture (rail fence), Vigenère |
-| `profil.c/.h`, `lore.c/.h`, `codex.c/.h` | Habilitation, 6 défis, archives, épilogues, 32 fiches Codex, 32 quiz, 6 scénarios |
-| `main.c` | Version console compétitive avec défis Minimax/Alpha-Beta et inspecteur stratégique |
-| `interface.c`, `scr_enquete.c`, `scr_strategie.c`, `scr_codex.c`, `scr_lore.c`, `theme.c`, `art.c` | Interface graphique Raylib (dont écrans dédiés aux défis stratégiques et à l'inspection Minimax/Alpha-Beta) |
-| `tests.c`, `tests_strategy.c` | Suites de tests automatisées |
+| `core/` | État de partie (`structures.h`), chronomètre, barème anti-abus, indices, interrogatoires |
+| `ai/` | Système expert (`ai.c/.h`), `StrategyState` et utilité (`strategy_game.c/.h`), Minimax/Alpha-Beta (`minimax.c/.h`), dialogue déterministe de Mnémosyne (`mnemo.c/.h`) |
+| `investigation/` | Chaînage avant, contradictions, classement des suspects et suggestions d'enquête |
+| `interface/` | Boucle principale Raylib, navigation, thème HUD, polices, sons et illustrations procédurales |
+| `screens/` | Écrans Enquête, Lore/Archives, Codex/Quiz/Scénarios et IA Stratégique / Défis |
+| `systems/` | Habilitation et sauvegardes (`profil`), données narratives (`lore`), 32 fiches/quiz (`codex`), chiffrements (`crypto`), traitement de texte déterministe (`text_utils`) |
+| `tests/` | Tests unitaires et d'intégration (`tests.c` : 18 656 vérifications, `tests_strategy.c` : 320 vérifications) |
 
 Sauvegardes : `suspicion_profil.txt` (progression) et `suspicion_partie.sav` (partie en cours).
 Raccourcis graphiques : Échap (pause / retour, bloqué pendant un défi stratégique actif), F11 (plein écran), M (son), Entrée (valider), Espace (page suivante).
