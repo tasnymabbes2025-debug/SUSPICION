@@ -81,29 +81,62 @@ void ecran_defi_strat(void)
              (unsigned long long)g->last_minimax_stats.cutoffs);
     txt(F_MONO, 17, b, band.x + 20, band.y + 28, C_NEON);
 
-    Rectangle card = { 120, 184, 1040, 420 };
+    Rectangle card = { 120, 178, 1040, 496 };
     panneau_hud(card, C_OR, strategy_trap_name(trap));
-    float y = card.y + 30;
-    y += para(F_LECTURE, 25, strategy_trap_prompt(trap), card.x + 36, y, card.width - 72, C_TEXTE, 1.3f, -1) + 16;
+    float y = card.y + 28;
+    y += para(F_LECTURE, 24, strategy_trap_prompt(trap), card.x + 36, y, card.width - 72, C_TEXTE, 1.28f, -1) + 14;
 
     if (ui.defi_resolu) {
-        Rectangle fr = { card.x + 36, y, card.width - 72, 120 };
+        Rectangle fr = { card.x + 36, y, card.width - 72, 130 };
         DrawRectangleRec(fr, Fade(C_NEON, 0.12f));
         DrawRectangleLinesEx(fr, 1, C_NEON);
         txt(F_HUD, 12, "RÉSULTAT", fr.x + 16, fr.y + 10, C_NEON);
         para(F_UI, 22, g->last_trap_feedback, fr.x + 16, fr.y + 34, fr.width - 32, C_TEXTE, 1.28f, -1);
         if (trap == TRAP_RIDDLE) {
             const StrategyRiddle *r = strategy_get_riddle(g->pending_riddle_id);
-            if (r) para(F_UI_M, 18, r->explication, fr.x + 16, fr.y + 78, fr.width - 32, C_OR_CLAIR, 1.2f, -1);
+            if (r) para(F_UI_M, 18, r->explication, fr.x + 16, fr.y + 82, fr.width - 32, C_OR_CLAIR, 1.2f, -1);
         }
         snprintf(b, sizeof b, "Score Détective : %d   ·   MNÉMOSYNE : %d   ·   Chrono : %02d:%02d",
                  g->player_score, g->mnemosyne_score, g->seconds_remaining / 60, g->seconds_remaining % 60);
-        txt_c(F_UI, 22, b, card.x + card.width / 2, card.y + 306, C_OR_CLAIR);
-        if (bouton_s((Rectangle){card.x + card.width / 2 - 140, card.y + 346, 280, 50}, "Reprendre l’enquête", 1, STYLE_OR)) {
+        txt_c(F_UI, 22, b, card.x + card.width / 2, card.y + 360, C_OR_CLAIR);
+        if (bouton_s((Rectangle){card.x + card.width / 2 - 140, card.y + 408, 280, 50}, "Reprendre l’enquête", 1, STYLE_OR)) {
             ui.defi_resolu = 0;
             aller(ui.defi_retour >= 0 ? ui.defi_retour : E_CARTE);
         }
         return;
+    }
+
+    /* Contexte strictement public pour Fausse piste et Contradiction stratégique :
+       affiche uniquement jusqu'à 3 indices déjà découverts (nom + pièce).
+       N'expose jamais le coupable, les alibis cachés, les indices non découverts
+       ni la catégorie interne des déclarations. */
+    if (trap == TRAP_FALSE_LEAD || trap == TRAP_CONTRADICTION) {
+        int ids[3];
+        int nb_ctx = 0;
+        for (int i = 0; i < NB_INDICES_PARTIE && nb_ctx < 3; i++) {
+            if (g->indices[i].decouvert) ids[nb_ctx++] = i;
+        }
+        Rectangle ctx = { card.x + 36, y, card.width - 72, 108 };
+        DrawRectangleRec(ctx, Fade(C_OR, 0.08f));
+        DrawRectangleLinesEx(ctx, 1, C_OR_SOMBRE);
+        txt(F_HUD, 12,
+            trap == TRAP_FALSE_LEAD
+                ? "INDICES PUBLICS DÉCOUVERTS À CONFRONTER"
+                : "INDICES PUBLICS DÉCOUVERTS (VÉRIFICATION FACTUELLE)",
+            ctx.x + 16, ctx.y + 10, C_OR_CLAIR);
+        if (nb_ctx == 0) {
+            txt(F_UI_M, 18, "Aucun indice public découvert pour le moment.", ctx.x + 16, ctx.y + 44, C_GRIS);
+        } else {
+            float cy = ctx.y + 34;
+            for (int k = 0; k < nb_ctx; k++) {
+                const Evidence *ev = &g->indices[ids[k]];
+                char line[160];
+                snprintf(line, sizeof line, "• %s  —  %s", ev->nom, nom_piece(ev->piece));
+                txt(F_UI, 19, line, ctx.x + 20, cy, C_TEXTE);
+                cy += 23;
+            }
+        }
+        y = ctx.y + ctx.height + 18;
     }
 
     if (trap == TRAP_RIDDLE) {
@@ -125,12 +158,12 @@ void ecran_defi_strat(void)
             }
         }
     } else {
-        y += 18;
-        if (bouton_s((Rectangle){card.x + 36, y, card.width - 72, 58}, strategy_trap_choice_label(trap, 0), 1, STYLE_OR)) {
+        y += 6;
+        if (bouton_s((Rectangle){card.x + 36, y, card.width - 72, 56}, strategy_trap_choice_label(trap, 0), 1, STYLE_OR)) {
             appliquer_reponse_defi(strategy_trap_response_for_choice(trap, 0));
         }
-        y += 76;
-        if (bouton_s((Rectangle){card.x + 36, y, card.width - 72, 58}, strategy_trap_choice_label(trap, 1), 1, STYLE_DANGER)) {
+        y += 72;
+        if (bouton_s((Rectangle){card.x + 36, y, card.width - 72, 56}, strategy_trap_choice_label(trap, 1), 1, STYLE_DANGER)) {
             appliquer_reponse_defi(strategy_trap_response_for_choice(trap, 1));
         }
     }

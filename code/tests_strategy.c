@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -334,12 +335,64 @@ static void test_timer_pause_and_accusation_outcomes(void)
     CHECK(g.etat == PARTIE_DEFAITE && g.wrong_accusation_defeat == 1);
 }
 
+static void test_utility_behavioral_signals(void)
+{
+    StrategyState s;
+    int baseline;
+
+    /* Null pointer & timeout guards preserved */
+    CHECK(strategy_utility(NULL) == 0);
+    strategy_init(&s, 20, 10, 0, 50);
+    CHECK(strategy_utility(&s) == 1000);
+
+    /* 1. Baseline utility: mnemo(20) - player(30) + elapsed(120)/30 - progress(25)/5 = -10 + 4 - 5 = -11 */
+    strategy_init(&s, 30, 20, STRATEGY_INITIAL_SECONDS - 120, 25);
+    baseline = strategy_utility(&s);
+    CHECK(baseline == -11);
+
+    /* 2. Accepted false leads increase Mnemosyne's utility (+2 each) */
+    s.accepted_false_leads = 1;
+    CHECK(strategy_utility(&s) == baseline + 2);
+    s.accepted_false_leads = 3;
+    CHECK(strategy_utility(&s) == baseline + 6);
+
+    /* 3. Failed challenges increase Mnemosyne's utility (+1 each) */
+    strategy_init(&s, 30, 20, STRATEGY_INITIAL_SECONDS - 120, 25);
+    s.failed_challenges = 1;
+    CHECK(strategy_utility(&s) == baseline + 1);
+    s.failed_challenges = 4;
+    CHECK(strategy_utility(&s) == baseline + 4);
+
+    /* 4. Detected traps decrease Mnemosyne's utility (-2 each) */
+    strategy_init(&s, 30, 20, STRATEGY_INITIAL_SECONDS - 120, 25);
+    s.detected_traps = 1;
+    CHECK(strategy_utility(&s) == baseline - 2);
+    s.detected_traps = 3;
+    CHECK(strategy_utility(&s) == baseline - 6);
+
+    /* 5. Combined behavioral signals: -11 + 2*(2) + 3 - 2*(1) = -6 */
+    strategy_init(&s, 30, 20, STRATEGY_INITIAL_SECONDS - 120, 25);
+    s.accepted_false_leads = 2;
+    s.failed_challenges = 3;
+    s.detected_traps = 1;
+    CHECK(strategy_utility(&s) == -6);
+
+    /* Safe saturation against extreme integer values */
+    strategy_init(&s, 0, INT_MAX, STRATEGY_INITIAL_SECONDS, 0);
+    s.accepted_false_leads = INT_MAX;
+    CHECK(strategy_utility(&s) == INT_MAX - 1);
+    strategy_init(&s, INT_MAX, 0, STRATEGY_INITIAL_SECONDS, 0);
+    s.detected_traps = INT_MAX;
+    CHECK(strategy_utility(&s) == INT_MIN + 1);
+}
+
 int main(void)
 {
     test_initialization_and_actions();
     test_all_four_traps_and_responses();
     test_illegal_actions_and_terminal_time();
     test_riddles_grading();
+    test_utility_behavioral_signals();
     test_minimax_matches_alpha_beta();
     test_minimax_alpha_beta_equivalence_matrix();
     test_public_state_separation_from_hidden_truth();

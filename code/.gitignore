@@ -8,6 +8,7 @@ build/
 suspicion
 suspicion_console
 suspicion_tests
+strategy_tests
 debug
 release
 

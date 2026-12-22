@@ -54,6 +54,8 @@ Alternance des tours :
 1. **MNÉMOSYNE (MAX)** sélectionne un piège légal non encore utilisé (max 3 défis par partie, déclenchés tous les **2 nouveaux indices** découverts).
 2. **Détective (MIN)** choisit une contre-mesure légale. Pour `TRAP_RIDDLE`, le joueur saisit réellement une réponse texte évaluée de manière déterministe par `strategy_check_riddle_answer()` (normalisation UTF-8 + préservation des opérateurs `<`, `>`, `<=`, `>=`, `=`, `≤`, `≥`).
 
+Pour `TRAP_FALSE_LEAD` et `TRAP_CONTRADICTION`, l'interface graphique (`code/scr_strategie.c`) affiche également jusqu'à **3 indices publics déjà découverts** (`nom` et `nom_piece(piece)` uniquement). Elle ne lit jamais `coupable_id`, `Suspect.coupable`, `lieu_reel`, les indices non découverts ni les catégories internes de déclarations (`DECL_VERITE` / `DECL_MENSONGE` / `DECL_AVEU`). Limite assumée : les témoignages publics ne stockant pas de texte verbatim vérifiable par contradiction stratégique, aucun dialogue fictif n'est inventé.
+
 | Piège | Réponse du détective | Score détective | Score MNÉMOSYNE | Temps | Progression (arbre abstrait) |
 |---|---|---:|---:|---:|---:|
 | Fausse piste | Vérifier les preuves | +20 | -10 | 25 s | +3 |
@@ -81,13 +83,32 @@ Dans l'ancien tableau d'exemple (qui totalisait par erreur 105), la somme réell
 
 ## 7. Fonction d'utilité et Minimax / Alpha-Beta
 
-Exprimée du point de vue de MNÉMOSYNE (MAX) :
+Exprimée du point de vue de MNÉMOSYNE (MAX), cette fonction d'évaluation est **strictement déterministe** (ce n'est **pas** du Machine Learning, aucun apprentissage ni entraînement statistique) :
 
 ```
-U(s) = score_mnemosyne - score_detective + temps_ecoule / 30 - progression / 5
+U(s) = score_mnemosyne
+     - score_detective
+     + elapsed_time / 30
+     - investigation_progress / 5
+     + 2 * accepted_false_leads
+     + failed_challenges
+     - 2 * detected_traps
 ```
 
+Signification de chaque terme (tous issus exclusivement de `StrategyState`, sans champ secret) :
+
+- `score_mnemosyne - score_detective` : écart de score compétitif courant en faveur de MNÉMOSYNE.
+- `elapsed_time / 30` : pression temporelle (`max(0, STRATEGY_INITIAL_SECONDS - seconds_remaining) / 30`).
+- `- investigation_progress / 5` : pénalité lorsque la progression publique du détective avance.
+- `+ 2 * accepted_false_leads` : signal comportemental public récompensant les fausses pistes ou doutes acceptés par le détective.
+- `+ failed_challenges` : signal comportemental public reflétant les défis échoués ou distractions suivies.
+- `- 2 * detected_traps` : signal comportemental public pénalisant MNÉMOSYNE lorsque le détective déjoue ses pièges.
+
+Sécurité et cas limites :
+
+- Si `state == NULL`, `strategy_utility()` retourne `0`.
 - Si `seconds_remaining <= 0`, l'état est terminal et vaut `1000` (victoire par temps écoulé pour MNÉMOSYNE).
+- Les calculs intermédiaires sont effectués en `long long` et saturés dans `[INT_MIN + 1, INT_MAX - 1]` afin d'éviter tout débordement d'entier et toute collision avec les sentinelles `INT_MIN`/`INT_MAX` de `minimax.c`.
 - Profondeur par défaut : `MINIMAX_DEFAULT_DEPTH = 6`.
 - `minimax_choose_action()` supporte l'exécution sans élagage (`use_alpha_beta = 0`) et avec Alpha-Beta (`use_alpha_beta = 1`) et retourne les statistiques exactes (`nodes_visited`, `leaves_evaluated`, `cutoffs`).
 
@@ -119,12 +140,13 @@ Validation exécutée localement (GCC 12.2.0, Linux, sans Raylib) :
 
 - `make -C code console` : compilation réussie (0 avertissement, 0 erreur).
 - `make -C code tests` : **18 656 vérifications, 0 échec**.
-- `make -C code strategy-tests` : **308 vérifications, 0 échec**.
-- Compilation stricte `-Wall -Wextra -Wpedantic -Werror -std=c11 -O2` sur `console`, `tests` et `strategy_tests` : **0 avertissement, 0 erreur**.
-- AddressSanitizer + UndefinedBehaviorSanitizer (`-fsanitize=address,undefined`) sur `tests` (18 656 vérifications) et `strategy_tests` (308 vérifications) : **0 erreur, 0 échec**.
+- `make -C code strategy-tests` : **320 vérifications, 0 échec** (incluant la suite `test_utility_behavioral_signals`).
+- Compilation stricte `-std=c11 -Wall -Wextra -Wpedantic -Werror -O2` sur `console`, `tests` et `strategy_tests` : **0 avertissement, 0 erreur**.
+- AddressSanitizer + UndefinedBehaviorSanitizer (`-fsanitize=address,undefined`) sur `tests` (18 656 vérifications) et `strategy_tests` (320 vérifications) : **0 erreur, 0 échec**.
 - Benchmark sur l'état initial de test à profondeur **6** :
   - Minimax pur : **373 nœuds** visités ;
   - Alpha-Beta : **96 nœuds** visités, **41 coupures** (~**74,3 %** de réduction) ;
   - Vérification d'équivalence (même action et même valeur) sur **24 états publics déterministes**.
 - Test fonctionnel console (entrée standard simulée) : collecte d'indices, déclenchement automatique des défis Alpha-Beta (prof. 6), contre-mesures, mise à jour du chronomètre et des scores, inspection comparative Minimax / Alpha-Beta.
+- `.gitignore` mis à jour pour ignorer `strategy_tests` (le dépôt `.git` n'étant pas présent dans cet environnement, `git rm --cached` n'a pas pu être exécuté ici).
 - **Limite d'environnement :** Raylib n'étant pas installé dans ce conteneur, la compilation et l'exécution de la cible graphique (`make gui` : `interface.c`, `scr_enquete.c`, `scr_strategie.c`, `scr_codex.c`, `scr_lore.c`, `theme.c`, `art.c`) **n'ont pas pu être testées**.

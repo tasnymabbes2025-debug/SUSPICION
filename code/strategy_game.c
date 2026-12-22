@@ -1,6 +1,7 @@
 #include "strategy_game.h"
 #include "text_utils.h"
 
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -196,16 +197,25 @@ int strategy_apply(const StrategyState *state, StrategyAction action,
 
 int strategy_utility(const StrategyState *state)
 {
-    int elapsed;
-    int utility;
+    long long elapsed;
+    long long utility;
     if (!state) return 0;
     if (state->seconds_remaining <= 0) return 1000;
 
-    elapsed = STRATEGY_INITIAL_SECONDS - state->seconds_remaining;
-    utility = state->mnemosyne_score - state->player_score;
-    utility += elapsed / 30;
-    utility -= state->investigation_progress / 5;
-    return utility;
+    elapsed = (long long)STRATEGY_INITIAL_SECONDS - (long long)state->seconds_remaining;
+    if (elapsed < 0) elapsed = 0;
+
+    utility = (long long)state->mnemosyne_score
+            - (long long)state->player_score
+            + elapsed / 30LL
+            - (long long)state->investigation_progress / 5LL
+            + 2LL * (long long)state->accepted_false_leads
+            + (long long)state->failed_challenges
+            - 2LL * (long long)state->detected_traps;
+
+    if (utility > (long long)INT_MAX - 1LL) return INT_MAX - 1;
+    if (utility < (long long)INT_MIN + 1LL) return INT_MIN + 1;
+    return (int)utility;
 }
 
 const char *strategy_trap_name(StrategyTrap trap)

@@ -18,7 +18,8 @@ Le jeu est écrit **entièrement en C (C11)** avec Raylib pour l'interface graph
 ## Fonctionnement compétitif
 
 - **Chronomètre** : **600 secondes** (10 minutes). Il défile en continu dans l'interface graphique (en pause uniquement sur l'écran de pause), s'arrête sur un écran terminal, ne descend jamais sous zéro et déclenche une défaite immédiate à `0`.
-- **Confrontation stratégique** : tous les **2 nouveaux indices découverts**, MNÉMOSYNE lance un défi choisi par **Alpha-Beta** (profondeur 6) sur le seul état public `StrategyState` (jamais `coupable_id`, `Suspect.coupable` ni `lieu_reel`). Maximum **3 défis par partie**, chaque type de piège utilisé au plus une fois (`Fausse piste`, `Distraction`, `Énigme logique`, `Contradiction stratégique`).
+- **Confrontation stratégique** : tous les **2 nouveaux indices découverts**, MNÉMOSYNE lance un défi choisi par **Alpha-Beta** (profondeur 6) sur le seul état public `StrategyState` (jamais `coupable_id`, `Suspect.coupable` ni `lieu_reel`). Maximum **3 défis par partie**, chaque type de piège utilisé au plus une fois (`Fausse piste`, `Distraction`, `Énigme logique`, `Contradiction stratégique`). Pour les fausses pistes et contradictions stratégiques, l'écran graphique affiche jusqu'à 3 indices publics déjà découverts (nom et pièce uniquement, sans vérité cachée ni catégorie de déclaration).
+- **Fonction d'utilité déterministe** (aucun Machine Learning) : `U(s) = score_mnemosyne - score_detective + temps_ecoule / 30 - progression / 5 + 2 * fausses_pistes_acceptees + defis_echoues - 2 * pieges_detectes` (`0` si état nul, `1000` si temps écoulé, calculs protégés en `long long`).
 - **Barème centralisé** (`strategy_game.h`) :
   - Indice découvert : **+10** Détective (une seule fois par indice).
   - Indice analysé (présenté en interrogatoire) : **+5** Détective (une seule fois par indice).
@@ -44,7 +45,7 @@ Prérequis : `gcc` (C11), `make`, et Raylib 5.x pour la version graphique.
 ```bash
 cd code
 make tests           # Suite principale : 18 656 vérifications (logique, système expert, text_utils, lore, codex, Mnémosyne)
-make strategy-tests  # Suite stratégique : 308 vérifications (état public, énigmes, Minimax vs Alpha-Beta, intégration Game)
+make strategy-tests  # Suite stratégique : 320 vérifications (état public, utilité, énigmes, Minimax vs Alpha-Beta, intégration Game)
 make console         # Version texte interactive -> ./suspicion_console
 make gui             # Version graphique (nécessite Raylib) -> ./suspicion
 ```

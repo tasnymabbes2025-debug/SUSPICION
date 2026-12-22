@@ -1,0 +1,12 @@
+{
+  "name": "suspicion-ai-detective",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SUSPICION — The AI Detective (C11 project; wrappers around code/Makefile)",
+  "scripts": {
+    "build": "make -C code console tests strategy-tests",
+    "test": "make -C code tests && make -C code strategy-tests",
+    "console": "make -C code run",
+    "clean": "make -C code clean"
+  }
+}
