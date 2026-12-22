@@ -200,22 +200,237 @@ void init_game(Game *g, Difficulte d, unsigned int graine)
     init_questions(g);
     tirer_indices(g);
 
-    g->piece_courante         = BIBLIOTHEQUE;
-    g->questions_posees       = 0;
-    g->questions_restantes    = g->params.max_questions;
-    g->accusations_restantes  = g->params.max_accusations;
-    g->base.nb                = 0;
-    g->etat                   = PARTIE_EN_COURS;
+    g->piece_courante          = BIBLIOTHEQUE;
+    g->questions_posees        = 0;
+    g->questions_restantes     = g->params.max_questions;
+    g->accusations_restantes   = g->params.max_accusations;
+    g->base.nb                 = 0;
+
+    /* Etat competitif et agent strategique public */
+    g->player_score            = 0;
+    g->mnemosyne_score         = 0;
+    g->seconds_remaining       = STRATEGY_INITIAL_SECONDS;
+    g->timer_accum             = 0.0f;
+    g->clues_since_event       = 0;
+    g->analyzed_indices_mask   = 0u;
+    g->contradictions_scored   = 0u;
+    g->defis_strat_declenches  = 0;
+    g->pending_riddle_id       = 0;
+    g->last_minimax_value      = 0;
+    g->last_trap_response      = -1;
+    g->last_trap_feedback[0]   = '\0';
+    g->timeout_defeat          = 0;
+    g->score_defeat            = 0;
+    g->wrong_accusation_defeat = 0;
+    strategy_init(&g->strategy, 0, 0, STRATEGY_INITIAL_SECONDS, 0);
+
+    g->etat                    = PARTIE_EN_COURS;
+}
+
+int game_public_progress(const Game *g)
+{
+    int dec = 0, q_tot = 1, p;
+    if (!g) return 0;
+    dec = nb_indices_decouverts(g);
+    q_tot = g->params.max_questions > 0 ? g->params.max_questions : 1;
+    p = (dec * 60) / NB_INDICES_PARTIE + (g->questions_posees * 40) / q_tot;
+    if (p < 0) p = 0;
+    if (p > 100) p = 100;
+    return p;
+}
+
+/* Separation stricte : lit UNIQUEMENT des champs publics (jamais coupable_id,
+   Suspect.coupable ni lieu_reel). */
+void game_sync_strategy(Game *g)
+{
+    if (!g) return;
+    g->strategy.player_score = g->player_score < 0 ? 0 : g->player_score;
+    g->strategy.mnemosyne_score = g->mnemosyne_score < 0 ? 0 : g->mnemosyne_score;
+    if (g->seconds_remaining < 0) g->seconds_remaining = 0;
+    if (g->seconds_remaining > STRATEGY_INITIAL_SECONDS)
+        g->seconds_remaining = STRATEGY_INITIAL_SECONDS;
+    g->strategy.seconds_remaining = g->seconds_remaining;
+    g->strategy.investigation_progress = game_public_progress(g);
+}
+
+static int apply_timeout_if_needed(Game *g)
+{
+    if (g->seconds_remaining <= 0) {
+        g->seconds_remaining = 0;
+        if (g->etat == PARTIE_EN_COURS) {
+            g->etat = PARTIE_DEFAITE;
+            g->timeout_defeat = 1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int game_tick_timer(Game *g, float dt_seconds, int paused)
+{
+    if (!g || g->etat != PARTIE_EN_COURS || paused || dt_seconds <= 0.0f) return 0;
+    g->timer_accum += dt_seconds;
+    if (g->timer_accum >= 1.0f) {
+        int secs = (int)g->timer_accum;
+        g->timer_accum -= (float)secs;
+        return game_consume_seconds(g, secs);
+    }
+    return 0;
+}
+
+int game_consume_seconds(Game *g, int seconds)
+{
+    if (!g || g->etat != PARTIE_EN_COURS || seconds <= 0) return 0;
+    g->seconds_remaining -= seconds;
+    if (g->seconds_remaining < 0) g->seconds_remaining = 0;
+    g->strategy.seconds_remaining = g->seconds_remaining;
+    return apply_timeout_if_needed(g);
+}
+
+int game_mark_clue_analyzed(Game *g, int indice_id)
+{
+    unsigned int bit;
+    if (!g || indice_id < 0 || indice_id >= NB_INDICES_PARTIE) return 0;
+    if (!g->indices[indice_id].decouvert) return 0;
+    bit = 1u << (unsigned)indice_id;
+    if (g->analyzed_indices_mask & bit) return 0;
+    g->analyzed_indices_mask |= bit;
+    g->player_score += SCORE_CLUE_ANALYZED;
+    game_sync_strategy(g);
+    return SCORE_CLUE_ANALYZED;
+}
+
+int game_score_new_contradiction(Game *g, int type_fait, int suspect_id)
+{
+    int offset;
+    unsigned int bit;
+    if (!g || suspect_id < 0 || suspect_id >= NB_SUSPECTS) return 0;
+    if (type_fait == FAIT_CONTRADICTION_ALIBI) offset = 0;
+    else if (type_fait == FAIT_CONTRADICTION_MENSONGE) offset = NB_SUSPECTS;
+    else return 0;
+    bit = 1u << (unsigned)(offset + suspect_id);
+    if (g->contradictions_scored & bit) return 0;
+    g->contradictions_scored |= bit;
+    g->player_score += SCORE_CONTRADICTION_DETECTED;
+    game_sync_strategy(g);
+    return SCORE_CONTRADICTION_DETECTED;
+}
+
+int game_should_trigger_trap(const Game *g)
+{
+    if (!g || g->etat != PARTIE_EN_COURS) return 0;
+    if (g->seconds_remaining <= 0) return 0;
+    if (g->strategy.pending_trap >= 0) return 0;
+    if (g->defis_strat_declenches >= STRATEGY_MAX_ROUNDS) return 0;
+    if (g->clues_since_event < 2) return 0;
+    if (strategy_is_terminal(&g->strategy)) return 0;
+    return 1;
+}
+
+int game_trigger_trap(Game *g, StrategyAction *chosen, int *value, MinimaxStats *stats)
+{
+    StrategyAction best;
+    StrategyAction plain_best;
+    StrategyState next;
+    int best_val = 0, plain_val = 0;
+    MinimaxStats ab_stats, pl_stats;
+
+    if (!g || g->etat != PARTIE_EN_COURS || g->strategy.pending_trap >= 0) return 0;
+    if (g->defis_strat_declenches >= STRATEGY_MAX_ROUNDS || g->seconds_remaining <= 0) return 0;
+
+    game_sync_strategy(g);
+    if (!minimax_choose_action(&g->strategy, MINIMAX_DEFAULT_DEPTH, 1, &best, &best_val, &ab_stats))
+        return 0;
+
+    /* Mesure comparative reelle sans elagage pour l'ecran d'inspection */
+    (void)minimax_choose_action(&g->strategy, MINIMAX_DEFAULT_DEPTH, 0, &plain_best, &plain_val, &pl_stats);
+
+    if (!strategy_apply(&g->strategy, best, &next))
+        return 0;
+
+    g->strategy = next;
+    g->last_minimax_action = best;
+    g->last_minimax_value = best_val;
+    g->last_minimax_stats = ab_stats;
+    g->last_plain_stats = pl_stats;
+    g->defis_strat_declenches++;
+    g->clues_since_event = 0;
+    g->last_trap_response = -1;
+    g->last_trap_feedback[0] = '\0';
+
+    if (best.id == TRAP_RIDDLE && strategy_riddle_count() > 0) {
+        g->pending_riddle_id = (g->defis_strat_declenches - 1) % strategy_riddle_count();
+    }
+
+    if (chosen) *chosen = best;
+    if (value) *value = best_val;
+    if (stats) *stats = ab_stats;
+    return 1;
+}
+
+int game_resolve_trap(Game *g, StrategyResponse response, char *feedback, size_t n)
+{
+    StrategyAction act;
+    StrategyState next;
+    int prev_p, prev_m, prev_t;
+    int trap;
+    char msg[MAX_TEXTE];
+
+    if (!g || g->etat != PARTIE_EN_COURS || g->strategy.pending_trap < 0) return 0;
+
+    trap = g->strategy.pending_trap;
+    prev_p = g->player_score;
+    prev_m = g->mnemosyne_score;
+    prev_t = g->seconds_remaining;
+
+    act.kind = STRATEGY_ACTION_RESPONSE;
+    act.id = (int)response;
+
+    if (!strategy_apply(&g->strategy, act, &next)) return 0;
+
+    g->strategy = next;
+    g->player_score = next.player_score;
+    g->mnemosyne_score = next.mnemosyne_score;
+    g->seconds_remaining = next.seconds_remaining;
+    g->last_trap_response = (int)response;
+
+    snprintf(msg, sizeof msg,
+             "%s — %s (Détective %+d pts, MNÉMOSYNE %+d pts, Temps %+ds).",
+             strategy_trap_name((StrategyTrap)trap),
+             strategy_response_name(response),
+             g->player_score - prev_p,
+             g->mnemosyne_score - prev_m,
+             g->seconds_remaining - prev_t);
+    snprintf(g->last_trap_feedback, sizeof g->last_trap_feedback, "%s", msg);
+    if (feedback && n > 0) snprintf(feedback, n, "%s", msg);
+
+    apply_timeout_if_needed(g);
+    return 1;
 }
 
 int accuser(Game *g, int s)
 {
-    if (s < 0 || s >= NB_SUSPECTS || g->etat != PARTIE_EN_COURS) return -1;
+    if (!g || s < 0 || s >= NB_SUSPECTS || g->etat != PARTIE_EN_COURS) return -1;
+    if (g->seconds_remaining <= 0) {
+        g->seconds_remaining = 0;
+        g->etat = PARTIE_DEFAITE;
+        g->timeout_defeat = 1;
+        return -1;
+    }
     if (s == g->coupable_id) {
-        g->etat = PARTIE_VICTOIRE;
-        return 1;
+        if (g->player_score > g->mnemosyne_score) {
+            g->etat = PARTIE_VICTOIRE;
+            return 1;
+        }
+        /* Bon coupable accuse mais score insuffisant (egalite ou inferieur) = defaite */
+        g->etat = PARTIE_DEFAITE;
+        g->score_defeat = 1;
+        return 0;
     }
     g->accusations_restantes--;
-    if (g->accusations_restantes <= 0) g->etat = PARTIE_DEFAITE;
+    if (g->accusations_restantes <= 0) {
+        g->etat = PARTIE_DEFAITE;
+        g->wrong_accusation_defeat = 1;
+    }
     return 0;
 }

@@ -44,7 +44,4 @@ extern const char        *LORE_EPILOGUE_TITRES[5];
 extern const char        *LORE_NIVEAUX[NB_NIVEAUX];
 extern const int          LORE_SEUILS_XP[NB_NIVEAUX];
 
-/* Concatène tous les textes d'archives : corpus d'entraînement du mini modèle de langage. */
-const char *lore_corpus(void);
-
 #endif

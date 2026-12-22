@@ -10,7 +10,7 @@ CPPFLAGS =
 LDFLAGS  =
 LDLIBS   = -lm
 
-LOGIQUE = game.c evidence.c interrogation.c ai.c investigation.c ml.c crypto.c profil.c lore.c codex.c mnemo.c
+LOGIQUE = game.c evidence.c interrogation.c ai.c investigation.c text_utils.c strategy_game.c minimax.c crypto.c profil.c lore.c codex.c mnemo.c
 
 BUILD = build
 
@@ -28,7 +28,7 @@ endif
 # Fichiers objets
 CONSOLE_OBJ = $(addprefix $(BUILD)/console/,$(LOGIQUE:.c=.o))
 TEST_OBJ    = $(addprefix $(BUILD)/tests/,$(LOGIQUE:.c=.o))
-GUI_UI      = interface.c theme.c art.c scr_enquete.c scr_lore.c scr_codex.c scr_labo.c
+GUI_UI      = interface.c theme.c art.c scr_enquete.c scr_lore.c scr_codex.c scr_strategie.c
 GUI_OBJ     = $(addprefix $(BUILD)/gui/,$(LOGIQUE:.c=.o) $(GUI_UI:.c=.o))
 DEBUG_OBJ   = $(addprefix $(BUILD)/debug/,$(LOGIQUE:.c=.o))
 RELEASE_OBJ = $(addprefix $(BUILD)/release/,$(LOGIQUE:.c=.o))
@@ -74,8 +74,8 @@ tests: $(TEST_BIN)
 strategy-tests: strategy_tests$(EXE)
 	./strategy_tests$(EXE)
 
-strategy_tests$(EXE): tests_strategy.c strategy_game.c minimax.c strategy_game.h minimax.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests_strategy.c strategy_game.c minimax.c $(LDLIBS)
+strategy_tests$(EXE): tests_strategy.c strategy_game.c minimax.c text_utils.c game.c evidence.c interrogation.c ai.c investigation.c strategy_game.h minimax.h text_utils.h game.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests_strategy.c strategy_game.c minimax.c text_utils.c game.c evidence.c interrogation.c ai.c investigation.c $(LDLIBS)
 
 check test: tests
 

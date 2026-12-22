@@ -1,6 +1,8 @@
 #ifndef STRUCTURES_H
 #define STRUCTURES_H
 
+#include "minimax.h"
+
 /* ===================== CONSTANTES ===================== */
 #define NB_SUSPECTS          5
 #define NB_PIECES            5
@@ -181,6 +183,29 @@ typedef struct {
 
     /* systeme expert */
     BaseFaits        base;
+
+    /* competition et agent adversarial MNEMOSYNE (strictement public) */
+    int              player_score;
+    int              mnemosyne_score;
+    int              seconds_remaining;
+    float            timer_accum;
+    int              clues_since_event;
+    unsigned int     analyzed_indices_mask;
+    unsigned int     contradictions_scored;
+    int              defis_strat_declenches;
+    StrategyState    strategy;
+    StrategyAction   last_minimax_action;
+    int              last_minimax_value;
+    MinimaxStats     last_minimax_stats;
+    MinimaxStats     last_plain_stats;
+    int              last_trap_response;
+    char             last_trap_feedback[MAX_TEXTE];
+    int              pending_riddle_id;
+
+    /* cause exacte de defaite */
+    int              timeout_defeat;
+    int              score_defeat;
+    int              wrong_accusation_defeat;
 
     EtatPartie       etat;
 } Game;

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "investigation.h"
 #include "evidence.h"
+#include "game.h"
 
 int borner_score(int v)
 {
@@ -79,6 +80,8 @@ void investigation_analyser(Game *g, Analyse *a)
 
     /* 3. contradictions   4. scores bornes */
     lister_contradictions(g, a);
+    for (int i = 0; i < a->nb_contradictions; i++)
+        game_score_new_contradiction(g, a->contradictions[i].type, a->contradictions[i].suspect);
     for (int s = 0; s < NB_SUSPECTS; s++) {
         a->scores[s] = calculer_score(g, s);
         g->suspects[s].score_suspicion = a->scores[s];

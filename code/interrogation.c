@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "interrogation.h"
 #include "ai.h"
+#include "game.h"
 
 const char *texte_question(const Game *g, int q)
 {
@@ -36,6 +37,7 @@ int presenter_preuve(Game *g, int s, int i, char *rep, size_t taille)
     g->questions_restantes--;
     g->questions_posees++;
     g->suspects[s].pression += 1;
+    game_mark_clue_analyzed(g, i);
 
     ai_reagir_preuve(g, s, i, rep, taille);
     return 0;

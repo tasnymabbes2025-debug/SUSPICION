@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include "evidence.h"
+#include "game.h"
 
 const char *nom_piece(Piece p)
 {
@@ -38,9 +39,12 @@ int visiter_piece(Game *g, Piece p)
         for (int i = 0; i < NB_INDICES_PARTIE; i++) {
             if (indice_disponible(g, i)) {
                 g->indices[i].decouvert = 1;
+                g->player_score += SCORE_CLUE_DISCOVERED;
+                g->clues_since_event++;
                 n++;
             }
         }
+        if (n > 0) game_sync_strategy(g);
     }
     return n;
 }
@@ -53,6 +57,9 @@ int collecter_indice(Game *g, int id)
     if (e->piece != g->piece_courante)            return -2;
     if (e->prerequis != AUCUN && !g->indices[e->prerequis].decouvert) return -4;
     e->decouvert = 1;
+    g->player_score += SCORE_CLUE_DISCOVERED;
+    g->clues_since_event++;
+    game_sync_strategy(g);
     return 0;
 }
 

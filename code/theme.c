@@ -222,7 +222,7 @@ void fond_ecran(int style)
     lueur_brut(1100 + 50 * cosf(t * 0.17f), 640, 560, style == FOND_ARCHIVES ? C_VIOLET : C_OR_SOMBRE, 0.12f);
 
     if (style == FOND_NEURAL || style == FOND_ARCHIVES) {
-        /* réseau de neurones en arrière-plan */
+        /* réseau de connexions en arrière-plan */
         for (int i = 0; i < NB_NOEUDS; i++) {
             Mote *n = &g_noeuds[i];
             n->x += n->vx * g_dt; n->y += n->vy * g_dt;

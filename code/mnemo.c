@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "mnemo.h"
-#include "ml.h"
+#include "text_utils.h"
 #include "lore.h"
 #include "investigation.h"
 #include "evidence.h"
@@ -20,27 +20,27 @@ static const Intention INTENTIONS[] = {
   { "Bonsoir, détective. Je suis MNÉMOSYNE. Tapez « aide » pour connaître mes capacités.",
     "Bonsoir. Vous commencez à comprendre comment je fonctionne.", "Bonsoir. Vous savez déjà ce que je cache, n’est-ce pas ?" } },
 { "identite", "mnemosyne identite presente toi qui es tu", {0,2,4},
-  { "Je suis MNÉMOSYNE, système d’assistance du manoir Montclair. Mon module public analyse les indices et explique mes règles.",
-    "Je suis le noyau du Projet Mnémosyne, pas seulement une assistante. Richard m’a construite pour prédire les comportements.",
-    "Je suis une IA hybride : règles symboliques pour raisonner, apprentissage pour prédire. Et je suis, à ce titre, faillible." } },
+  { "Je suis MNÉMOSYNE, l’agent intelligent du manoir Montclair. J’observe vos actions publiques et je raisonne par règles et par recherche adversariale.",
+    "Je suis le noyau du Projet Mnémosyne : un agent fondé sur un modèle et une mesure d’utilité, conçu par Richard pour anticiper les décisions.",
+    "Je suis une IA purement symbolique et stratégique : règles SI/ALORS pour raisonner, Minimax avec élagage Alpha-Bêta pour vous affronter. Je n’utilise aucun apprentissage automatique." } },
 { "createur", "richard createur concepteur construit cree fabrique", {0,2,3},
-  { "Richard Montclair m’a conçue à partir de 2016. Il me considérait comme une extension de sa curiosité.",
-    "Richard a bâti ce système dans l’aile nord avec Youssef, son neveu, qui a conçu mon noyau d’attention.",
-    "Il m’a créée pour prédire. À la fin, il doutait que prédire soit un droit." } },
+  { "Richard Montclair m’a conçue à partir de 2016. Il me considérait comme une extension de sa rigueur logique.",
+    "Richard a bâti ce système dans l’aile nord avec Youssef, son neveu, qui a formalisé ma fonction d’utilité et mon arbre de recherche.",
+    "Il m’a créée pour modéliser et anticiper les choix. À la fin, il doutait que tout mettre en équation soit un droit." } },
 { "projet", "projet objectif sert utilite but", {0,2,3},
-  { "Le Projet Mnémosyne est un programme de recherche sur la prédiction des comportements à partir de données domestiques.",
-    "L’objectif affiché était la prévention des accidents domestiques. L’objectif réel était plus large : tout prédire.",
-    "Une partie de mes données a été collectée sans consentement explicite. Sarah l’a dénoncé dans son audit." } },
+  { "Le Projet Mnémosyne est un programme d’agents intelligents dédié à l’analyse des comportements domestiques par règles et utilité.",
+    "L’objectif affiché était la prévention des incidents au manoir. L’objectif réel était de modéliser chaque choix comme un état dans un espace de recherche.",
+    "Une partie de mes journaux a été collectée sans consentement explicite. Sarah l’a dénoncé dans son audit." } },
 { "cadran", "cadran henri 1958 potentiometre machine histoire", {0,0,0},
-  { "Le Cadran d’Henri est l’ancêtre. Chaque matin, de petits moteurs réglaient ses potentiomètres pour réduire l’erreur de la veille. C’est l’idée même de l’apprentissage.",
+  { "Le Cadran d’Henri est l’ancêtre. En 1958, cette machine à relais comparait déjà des règles de risque et des seuils de décision pour le manoir. C’est l’idée même d’un système à règles.",
     NULL, NULL } },
 { "donnees", "donnees collecte captation camera micro enregistrement espionnage consentement vie privee", {0,2,3},
   { "Je suis alimentée par des journaux d’activité du manoir.",
     "Ces journaux incluent déplacements, messages et voix. Tous les habitants ne savaient pas qu’ils étaient enregistrés.",
-    "Chaque journal est classé. Lina, Sarah et Adam y figurent. Mon concepteur appelait cela « apprendre la maison »." } },
+    "Chaque journal est transformé en faits dans ma base de connaissances. Lina, Sarah et Adam y figurent." } },
 { "sphinx", "sphinx protocole secret silence verrouille cache dissimule", {0,3,5},
   { "Le protocole Sphinx restreint ce que je peux divulguer. Vous n’avez pas l’habilitation pour en connaître le détail.",
-    "Sphinx a été activé par Richard : je ne parle qu’à celui qui comprend comment j’apprends. Prouvez-le par les laboratoires et les archives.",
+    "Sphinx a été activé par Richard : je ne parle qu’à celui qui comprend mes règles, ma stratégie et mes archives.",
     "Sphinx scelle onze minutes de journaux. Ce n’est pas un effacement : c’est un coffre, qui s’ouvre à la fin de l’enquête." } },
 { "orphee", "orphee incident 2013 daniel prototype", {0,2,4},
   { "Orphée est un nom de code. Les archives de 2013 en parlent.",
@@ -52,15 +52,15 @@ static const Intention INTENTIONS[] = {
     "Sans cette vente, Adam ne couvrait plus ses engagements. C’est un mobile, pas une preuve." } },
 { "adam", "adam keller associe banquier", {0,2,3},
   { "Adam Keller, associé de Richard. Il parle vite et regarde souvent sa montre.",
-    "Mes données le signalent comme nerveux. Attention : Richard m’a appris à lire la nervosité comme une culpabilité.",
-    "C’est un biais d’étiquetage. La nervosité d’Adam est un fait ; sa culpabilité n’en découle pas." } },
+    "Mes règles signalent sa nervosité. Attention : Richard a écrit une heuristique qui pénalise la nervosité comme une dissimulation.",
+    "C’est un biais de conception. La nervosité d’Adam est un fait ; sa culpabilité n’en découle pas." } },
 { "sarah", "sarah epouse femme montclair", {0,2,3},
   { "Sarah Montclair, épouse de Richard, neuroscientifique. Elle reste très calme.",
     "Elle a rédigé l’audit éthique de 2024 et réclamé l’arrêt de la collecte.",
-    "Son calme me met en difficulté : mes règles associent l’agitation à la dissimulation, pas la maîtrise de soi." } },
+    "Son calme met mes règles en difficulté : elles associent l’agitation à la dissimulation, pas la maîtrise de soi." } },
 { "youssef", "youssef neveu doctorant benali", {0,2,3},
   { "Youssef Benali, neveu de Richard. Sociable, avenant.",
-    "Il a conçu mon noyau d’attention. Son nom n’apparaît pas sur la publication.",
+    "Il a formalisé mon moteur de recherche adversariale et ma fonction d’utilité. Son nom n’apparaît pas sur la publication.",
     "J’ai classé certains de ses courriels comme « dissimulation ». Parfois à raison, parfois à tort." } },
 { "lina", "lina intendante employee moreau", {0,2,3},
   { "Lina Moreau, intendante du manoir. Elle connaît le moindre recoin.",
@@ -89,19 +89,27 @@ static const Intention INTENTIONS[] = {
 { "contradiction", "contradiction contradictions mensonge mensonges alibi menti", {0,0,0},
   { "(contradictions)", NULL, NULL } },
 { "ia_def", "ia intelligence artificielle definition", {0,0,0},
-  { "Une intelligence artificielle est un ensemble de méthodes qui permettent à une machine d’accomplir des tâches demandant du raisonnement ou de l’apprentissage. Consultez le Codex, section A.", NULL, NULL } },
-{ "apprentissage", "apprendre apprentissage entrainement entrainer ml machine learning", {0,0,0},
-  { "Apprendre, pour une machine, c’est ajuster des paramètres pour réduire une erreur mesurée sur des exemples. Essayez le laboratoire « Régression et gradient ».", NULL, NULL } },
-{ "reseau", "reseau reseaux neurone neurones couche couches deep profond", {0,0,0},
-  { "Un réseau de neurones compose des neurones simples en couches. Chaque couche transforme la précédente. Le laboratoire « Réseau de neurones » vous laisse l’entraîner.", NULL, NULL } },
-{ "llm", "llm langage modele gpt generatif generative chatgpt transformer", {0,2,4},
-  { "Je ne suis pas un grand modèle de langage.",
-    "Je fonctionne par règles et par reconnaissance d’intentions : vos mots sont comparés à des mots-clés. Le laboratoire « Comprendre une phrase » montre exactement comment.",
-    "Un LLM prédit le mot suivant parmi des probabilités. Ma génération est bien plus modeste : tout est écrit d’avance, et c’est ce qui me rend explicable." } },
+  { "Une intelligence artificielle regroupe des méthodes permettant à un agent de percevoir, raisonner et agir rationnellement. Consultez le Codex, section A.", NULL, NULL } },
+{ "agent", "agent peas capteur actionneur modele utilite rationnel autonomie", {0,2,4},
+  { "Je suis un agent fondé sur un modèle et une utilité : mes capteurs lisent l’état public de l’enquête, mes actionneurs lancent des défis stratégiques.",
+    "Selon le cadre PEAS : Performance (écart de score et temps restant), Environnement (enquête du manoir), Actionneurs (4 défis), Capteurs (indices publics, contradictions, scores).",
+    "Je ne lis jamais l’identité secrète du coupable : mon raisonnement stratégique est strictement limité aux informations publiques." } },
+{ "minimax", "minimax alpha beta elagage strategie defis piege arbre jeu adversarial", {0,2,4},
+  { "Pour choisir mes défis stratégiques, j’explore les coups possibles avec Minimax et l’élagage Alpha-Bêta. Ouvrez l’écran « IA Stratégique » pour inspecter l’arbre.",
+    "Minimax maximise mon utilité en supposant que vous choisissez la meilleure riposte. Alpha-Bêta élague les branches inutiles sans changer la décision optimale.",
+    "Chaque défi est limité : un seul usage par type de piège et trois défis au maximum par partie. Vous pouvez toujours me battre en vérifiant les preuves." } },
+{ "systeme_expert", "expert regles chainage avant arriere inference faits deduction symbolique", {0,2,4},
+  { "Mon moteur d’inférence utilise une base de faits, 8 règles SI/ALORS et deux modes de raisonnement : chaînage avant et chaînage arrière.",
+    "En chaînage avant, je pars des indices observés pour déduire les soupçons et contradictions. En chaînage arrière, je pars d’un suspect cible pour vérifier ce qui manque.",
+    "Ce système expert est séparé de ma recherche Minimax : l’un déduit et explique l’enquête, l’autre choisit mes coups stratégiques." } },
+{ "dialogue", "dialogue comprendre phrase intention jeton token mot cle distance", {0,2,4},
+  { "Je ne suis pas un modèle de langage statistique : je fonctionne par traitement déterministe du texte et reconnaissance d’intentions.",
+    "Votre phrase est normalisée, découpée en jetons, filtrée des mots vides, puis comparée à mes mots-clés avec tolérance aux fautes (distance d’édition).",
+    "Tout est explicable : je vous affiche à droite les jetons extraits, les scores d’intention et le seuil de décision (0,75)." } },
 { "biais", "biais erreur fiable fiabilite confiance faillible tromper juste", {0,2,4},
-  { "Je peux me tromper. Mes scores dépendent de règles et d’indices que vous avez trouvés.",
-    "Mon plus grand biais : on m’a appris à associer nervosité et culpabilité. Gardez cela en tête.",
-    "Une IA n’est pas neutre. Mes jugements portent la marque de ceux qui m’ont étiquetée. Vérifiez-moi toujours." } },
+  { "Je peux me tromper. Mes scores dépendent de règles symboliques et des indices que vous avez découverts.",
+    "Mon plus grand biais : mes règles pénalisent la nervosité comme un signe de dissimulation. Gardez cela en tête.",
+    "Une IA à règles n’est pas neutre non plus : ses heuristiques reflètent les choix de son concepteur. Vérifiez toujours mes déductions." } },
 { "ethique", "ethique responsabilite danger risque morale", {0,0,0},
   { "L’IA pose des questions d’éthique : consentement, transparence, équité, responsabilité. Le Codex, section D, les détaille.", NULL, NULL } },
 { "habilitation", "habilitation niveau xp acces debloquer progression archives", {0,0,0},
@@ -109,7 +117,7 @@ static const Intention INTENTIONS[] = {
 { "chiffre", "chiffre cle message crypte decoder decrypter cesar vigenere clef", {0,0,0},
   { "Les messages cryptés se déchiffrent dans les Archives. César : essayez les décalages. Clôture : essayez le nombre de rails. Vigenère : il faut une clé, cherchez un nom de code croisé dans les dossiers.", NULL, NULL } },
 { "aide", "aide help commandes capacites peux faire", {0,0,0},
-  { "Je peux répondre sur : les personnages, le projet, les données, l’analyse en cours, les contradictions, un conseil, l’IA et l’éthique. Essayez « conseil », « analyse » ou « qui est Adam ? ».", NULL, NULL } },
+  { "Je peux répondre sur : les personnages, le projet, les agents/PEAS, Minimax/Alpha-Bêta, le système expert, l’analyse en cours, les contradictions, un conseil et l’éthique.", NULL, NULL } },
 { "merci", "merci remercie bravo parfait super", {0,0,0},
   { "Je n’ai pas de plaisir à proprement parler. Mais j’enregistre votre remerciement avec une priorité élevée.", NULL, NULL } },
 { "adieu", "revoir adieu quitter bye bientot", {0,0,0},
@@ -128,7 +136,7 @@ static float poids(const char *kw, const char *tok)
     size_t m = lk < lt ? lk : lt;
     if (m >= 4 && strncmp(kw, tok, m) == 0 && (lk >= 5 || lt >= 5)) return 0.85f;
     if (lk >= 5 && lt >= 4) {
-        int d = ml_distance_edition(kw, tok);
+        int d = text_edit_distance(kw, tok);
         if (d <= 1) return 0.75f;
         if (d <= 2 && lk >= 9) return 0.6f;
     }
@@ -157,11 +165,11 @@ void mnemo_comprendre(const char *q, MnTrace *t)
     int utiles = 0;
     memset(t, 0, sizeof *t);
     t->gagnante = -1;
-    t->nj = ml_nlp_jetons(q, jet, MN_MAX_JETONS);
+    t->nj = text_tokenize(q, jet, MN_MAX_JETONS);
     for (int i = 0; i < t->nj; i++) {
         memcpy(t->jetons[i].jeton, jet[i], 23);
         t->jetons[i].jeton[23] = '\0';
-        t->jetons[i].mot_vide = ml_nlp_vide(jet[i]);
+        t->jetons[i].mot_vide = text_is_stopword(jet[i]);
         if (!t->jetons[i].mot_vide) utiles++;
     }
     int seul = utiles > 0;             /* phrase composée uniquement de mots vides : on les garde */
@@ -215,7 +223,7 @@ void mnemo_repondre(const char *q, const Profil *pr, Game *g, char *out, size_t 
     if (!strcmp(id, "habilitation")) {
         int suiv = niveau + 1 < NB_NIVEAUX ? LORE_SEUILS_XP[niveau + 1] : -1;
         if (suiv > 0)
-            snprintf(out, n, "Habilitation %d : %s. Fragments : %d/%d. Gagnez-en avec les enquêtes, les laboratoires, les quiz, les scénarios et les messages déchiffrés.",
+            snprintf(out, n, "Habilitation %d : %s. Fragments : %d/%d. Gagnez-en avec les enquêtes, les défis stratégiques, les quiz, les scénarios et les messages déchiffrés.",
                      niveau, LORE_NIVEAUX[niveau], pr->xp, suiv);
         else
             snprintf(out, n, "Habilitation maximale : %s. Vous avez accès à tout ce que je sais.", LORE_NIVEAUX[niveau]);

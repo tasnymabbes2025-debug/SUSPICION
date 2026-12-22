@@ -90,8 +90,8 @@ void ecran_carte(void)
             int n = visiter_piece(&ui.jeu, (Piece)p);
             ui.piece_ouverte = p; son(SND_CLIC);
             if (ui.jeu.difficulte == EASY) {
-                char m[100]; snprintf(m, sizeof m, n > 0 ? "%d indice(s) ajouté(s) à l’inventaire !" : "Rien de nouveau ici.", n);
-                toast(m, n > 0 ? C_OR_CLAIR : C_GRIS); if (n > 0) son(SND_OK);
+                char m[100]; snprintf(m, sizeof m, n > 0 ? "%d indice(s) ajouté(s) à l’inventaire (+%d pts) !" : "Rien de nouveau ici.", n, n * SCORE_CLUE_DISCOVERED);
+                toast(m, n > 0 ? C_OR_CLAIR : C_GRIS); if (n > 0) { son(SND_OK); ui_verifier_defi_strat(E_CARTE); }
             }
         }
     }
@@ -117,8 +117,9 @@ void ecran_carte(void)
             if (!indice_disponible(&ui.jeu, i)) continue;
             if (bouton((Rectangle){pan.x + 36, y, pan.width - 72, 40}, ui.jeu.indices[i].nom, 1)) {
                 if (collecter_indice(&ui.jeu, i) == 0) {
-                    char m[80]; snprintf(m, sizeof m, "Indice collecté : %s", ui.jeu.indices[i].nom);
+                    char m[96]; snprintf(m, sizeof m, "Indice collecté (+%d pts) : %s", SCORE_CLUE_DISCOVERED, ui.jeu.indices[i].nom);
                     toast(m, C_OR_CLAIR); son(SND_OK); ui.indice_sel = i;
+                    ui_verifier_defi_strat(E_CARTE);
                 }
             }
             y += 46; n++;
@@ -329,6 +330,7 @@ void ecran_analyse(void)
     Game *g = &ui.jeu;
     analyse_maj();
     const Analyse *a = &ui.an;
+    if (a->nb_contradictions > 0) ui_xp(profil_valider_defi(&ui.profil, DEFI_CONTRADICTION), "contradiction détectée");
     int niv = profil_niveau(&ui.profil);
 
     /* colonne gauche : scores */
@@ -378,6 +380,7 @@ void ecran_analyse(void)
             y += fmaxf(h, 32) + 12;
         }
     } else if (ui.an_tab == 1) {
+        ui_xp(profil_valider_defi(&ui.profil, DEFI_EXPERT_CHAINAGE), "chaînage expert consulté");
         txt(F_TITRE, 18, "Moteur d’inférence : 8 règles SI / ALORS", z.x, oy + y, C_NEON); y += 32;
         for (int i = 0; i < NB_REGLES; i++) {
             int cnt = 0;
@@ -481,6 +484,7 @@ void ecran_accusation(void)
             if (g->etat != PARTIE_EN_COURS) {
                 investigation_analyser(g, &ui.an);
                 ui.ia_top = ui.an.rang[0];
+                if (g->etat == PARTIE_VICTOIRE) ui_xp(profil_valider_defi(&ui.profil, DEFI_VICTOIRE_COMPET), "victoire compétitive");
                 ui.xp_partie = profil_fin_partie(&ui.profil, (int)g->difficulte, g->etat == PARTIE_VICTOIRE, g->coupable_id);
                 ui_xp(ui.xp_partie, g->etat == PARTIE_VICTOIRE ? "enquête résolue" : "enquête terminée");
                 remove(FICHIER_PARTIE);

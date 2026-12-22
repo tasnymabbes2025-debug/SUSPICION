@@ -14,13 +14,14 @@
 #include "lore.h"
 #include "codex.h"
 #include "mnemo.h"
-#include "ml.h"
+#include "text_utils.h"
 #include "crypto.h"
 
 typedef enum {
     E_MENU = 0, E_INSTRUCTIONS, E_HISTOIRE, E_DIFFICULTE,
     E_CARTE, E_INDICES, E_SUSPECTS, E_INTERRO, E_ANALYSE, E_ACCUSATION, E_RESULTAT,
-    E_ARCHIVES, E_MNEMO, E_CODEX, E_DEFIS, E_QUIZ, E_SCENARIOS, E_LABO, E_LABO_DETAIL,
+    E_ARCHIVES, E_MNEMO, E_CODEX, E_DEFIS, E_QUIZ, E_SCENARIOS,
+    E_STRATEGIE, E_DEFI_STRAT,
     NB_ECRANS
 } Ecran;
 
@@ -50,9 +51,12 @@ typedef struct {
     float   page_t;
     /* archives / mnémosyne */
     int     arch_tab, arch_doc;
-    /* codex / défis */
+    /* codex / défis / IA stratégique */
     int     codex_cat, codex_fiche;
-    int     labo;
+    int     strat_tab;            /* 0 = Minimax/Alpha-Bêta, 1 = Arbre de décision suspects */
+    int     strat_depth;          /* 2..6 (défaut 6) */
+    int     defi_retour;          /* écran vers lequel revenir après un défi stratégique */
+    int     defi_resolu;          /* 1 = affiche le retour/feedback avant fermeture */
     int     pause;
     int     niveau_vu;
     int     plein_ecran_demande;
@@ -65,6 +69,7 @@ void ui_xp(int gain, const char *raison);
 void ui_sauver(void);
 void ui_demarrer_partie(void);
 int  ui_partie_en_cours(void);
+void ui_verifier_defi_strat(int ecran_retour);
 void bouton_retour(int cible);
 void barre_navigation(void);
 void badge_habilitation(float x, float y);
@@ -87,15 +92,14 @@ void ecran_codex(void);
 void ecran_defis(void);
 void ecran_quiz(void);
 void ecran_scenarios(void);
-void ecran_labo(void);
-void ecran_labo_detail(void);
+void ecran_strategie(void);
+void ecran_defi_strat(void);
 
 /* utilitaires d'affichage partagés */
 void interro_reset(void);
 void analyse_maj(void);                          /* recalcule ui.an si l'état du jeu a changé */
 Color couleur_suspicion(int score);
 const char *nom_personnalite(int p);
-void carte_fiche_codex(int labo);
-void labo_qa_demarrer(int lab);                /* ouvre la fiche liée à un laboratoire */
+void carte_fiche_codex(int vue);
 
 #endif

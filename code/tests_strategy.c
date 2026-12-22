@@ -3,6 +3,10 @@
 #include <string.h>
 #include "strategy_game.h"
 #include "minimax.h"
+#include "game.h"
+#include "evidence.h"
+#include "interrogation.h"
+#include "investigation.h"
 
 static int tests_run;
 static int tests_failed;
@@ -38,35 +42,71 @@ static void test_initialization_and_actions(void)
     CHECK(actions[0].kind == STRATEGY_ACTION_TRAP && actions[0].id == TRAP_FALSE_LEAD);
 }
 
-static void test_trap_and_responses(void)
+static void test_all_four_traps_and_responses(void)
 {
     StrategyState s, next, after;
     StrategyAction actions[STRATEGY_MAX_ACTIONS];
+
+    /* 1. Fausse piste : Verify & Follow */
     strategy_init(&s, 10, 0, 600, 20);
     CHECK(strategy_apply(&s, action(STRATEGY_ACTION_TRAP, TRAP_FALSE_LEAD), &next));
-    CHECK(next.turn == STRATEGY_TURN_DETECTIVE);
-    CHECK(next.pending_trap == TRAP_FALSE_LEAD);
-    CHECK((next.used_traps_mask & 1u) != 0u);
+    CHECK(next.turn == STRATEGY_TURN_DETECTIVE && next.pending_trap == TRAP_FALSE_LEAD);
     CHECK(strategy_legal_actions(&next, actions, STRATEGY_MAX_ACTIONS) == 2);
-    CHECK(actions[0].id == RESPONSE_VERIFY);
+    CHECK(actions[0].id == RESPONSE_VERIFY && actions[1].id == RESPONSE_FOLLOW);
     CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_VERIFY), &after));
-    CHECK(after.player_score == 30);
-    CHECK(after.mnemosyne_score == 0); /* floor at zero */
-    CHECK(after.detected_traps == 1);
-    CHECK(after.investigation_progress == 23);
-    CHECK(after.seconds_remaining == 575);
-    CHECK(after.rounds_completed == 1);
-    CHECK(after.turn == STRATEGY_TURN_MNEMOSYNE);
-    CHECK(after.pending_trap == -1);
+    CHECK(after.player_score == 30 && after.mnemosyne_score == 0);
+    CHECK(after.detected_traps == 1 && after.investigation_progress == 23);
+    CHECK(after.seconds_remaining == 575 && after.rounds_completed == 1);
     CHECK(!strategy_apply(&after, action(STRATEGY_ACTION_TRAP, TRAP_FALSE_LEAD), &s));
+
+    CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_FOLLOW), &after));
+    CHECK(after.player_score == 0 && after.mnemosyne_score == 15);
+    CHECK(after.accepted_false_leads == 1 && after.investigation_progress == 18);
+    CHECK(after.seconds_remaining == 560);
+
+    /* 2. Distraction : Ignore & Investigate */
+    strategy_init(&s, 10, 5, 500, 40);
+    CHECK(strategy_apply(&s, action(STRATEGY_ACTION_TRAP, TRAP_DISTRACTION), &next));
+    CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_IGNORE), &after));
+    CHECK(after.player_score == 10 && after.mnemosyne_score == 5);
+    CHECK(after.investigation_progress == 41 && after.seconds_remaining == 490);
+    CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_INVESTIGATE), &after));
+    CHECK(after.mnemosyne_score == 10 && after.failed_challenges == 1);
+    CHECK(after.seconds_remaining == 455);
+
+    /* 3. Enigme : Solve & Fail */
+    strategy_init(&s, 10, 5, 500, 40);
+    CHECK(strategy_apply(&s, action(STRATEGY_ACTION_TRAP, TRAP_RIDDLE), &next));
+    CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_SOLVE), &after));
+    CHECK(after.player_score == 25 && after.mnemosyne_score == 5);
+    CHECK(after.investigation_progress == 45 && after.seconds_remaining == 470);
+    CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_FAIL), &after));
+    CHECK(after.mnemosyne_score == 10 && after.failed_challenges == 1);
+    CHECK(after.seconds_remaining == 440);
+
+    /* 4. Contradiction strategique : Compare & Doubt */
+    strategy_init(&s, 10, 12, 500, 40);
+    CHECK(strategy_apply(&s, action(STRATEGY_ACTION_TRAP, TRAP_CONTRADICTION), &next));
+    CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_COMPARE), &after));
+    CHECK(after.player_score == 30 && after.mnemosyne_score == 2);
+    CHECK(after.detected_traps == 1 && after.investigation_progress == 43 && after.seconds_remaining == 475);
+    CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_DOUBT), &after));
+    CHECK(after.player_score == 0 && after.mnemosyne_score == 27);
+    CHECK(after.accepted_false_leads == 1 && after.investigation_progress == 38 && after.seconds_remaining == 470);
 }
 
-static void test_penalties_and_terminal_time(void)
+static void test_illegal_actions_and_terminal_time(void)
 {
     StrategyState s, next;
     StrategyAction legal[STRATEGY_MAX_ACTIONS];
     strategy_init(&s, 5, 0, 20, 50);
+    /* Detective cannot respond before a trap is issued */
+    CHECK(!strategy_apply(&s, action(STRATEGY_ACTION_RESPONSE, RESPONSE_VERIFY), &next));
     CHECK(strategy_apply(&s, action(STRATEGY_ACTION_TRAP, TRAP_RIDDLE), &next));
+    /* Mnemosyne cannot stack a second trap while one is pending */
+    CHECK(!strategy_apply(&next, action(STRATEGY_ACTION_TRAP, TRAP_DISTRACTION), &s));
+    /* Wrong response type rejected */
+    CHECK(!strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_VERIFY), &s));
     CHECK(strategy_apply(&next, action(STRATEGY_ACTION_RESPONSE, RESPONSE_FAIL), &s));
     CHECK(s.player_score == 5);
     CHECK(s.mnemosyne_score == 5);
@@ -77,6 +117,20 @@ static void test_penalties_and_terminal_time(void)
     CHECK(strategy_legal_actions(&s, legal, STRATEGY_MAX_ACTIONS) == 0);
 }
 
+static void test_riddles_grading(void)
+{
+    CHECK(strategy_riddle_count() >= 4);
+    CHECK(strategy_check_riddle_answer(0, "alpha >= beta") == 1);
+    CHECK(strategy_check_riddle_answer(0, "ALPHA>=BETA") == 1);
+    CHECK(strategy_check_riddle_answer(0, "alpha < beta") == 0);
+    CHECK(strategy_check_riddle_answer(0, "") == 0);
+    CHECK(strategy_check_riddle_answer(1, "Chaînage avant") == 1);
+    CHECK(strategy_check_riddle_answer(1, "chainage arriere") == 0);
+    CHECK(strategy_check_riddle_answer(2, "Capteurs") == 1);
+    CHECK(strategy_check_riddle_answer(3, "chaînage arrière") == 1);
+    CHECK(strategy_check_riddle_answer(99, "capteurs") == 0);
+}
+
 static void test_minimax_matches_alpha_beta(void)
 {
     StrategyState s;
@@ -85,8 +139,8 @@ static void test_minimax_matches_alpha_beta(void)
     MinimaxStats plain_stats, pruned_stats;
     strategy_init(&s, 10, 5, 420, 25);
 
-    CHECK(minimax_choose_action(&s, 6, 0, &plain_action, &plain_value, &plain_stats));
-    CHECK(minimax_choose_action(&s, 6, 1, &pruned_action, &pruned_value, &pruned_stats));
+    CHECK(minimax_choose_action(&s, MINIMAX_DEFAULT_DEPTH, 0, &plain_action, &plain_value, &plain_stats));
+    CHECK(minimax_choose_action(&s, MINIMAX_DEFAULT_DEPTH, 1, &pruned_action, &pruned_value, &pruned_stats));
     CHECK(plain_value == pruned_value);
     CHECK(plain_action.kind == pruned_action.kind && plain_action.id == pruned_action.id);
     CHECK(plain_action.kind == STRATEGY_ACTION_TRAP);
@@ -110,7 +164,6 @@ static void test_minimax_alpha_beta_equivalence_matrix(void)
                       STRATEGY_INITIAL_SECONDS - sample * 11,
                       (sample * 7) % 101);
 
-        /* Reach different legal public states without introducing randomness. */
         for (int round = 0; round < sample % 3; ++round) {
             int trap = (sample + round) % TRAP_COUNT;
             StrategyState player_turn, next;
@@ -126,9 +179,9 @@ static void test_minimax_alpha_beta_equivalence_matrix(void)
             state = next;
         }
 
-        CHECK(minimax_choose_action(&state, 6, 0, &plain_action,
+        CHECK(minimax_choose_action(&state, MINIMAX_DEFAULT_DEPTH, 0, &plain_action,
                                     &plain_value, &plain_stats));
-        CHECK(minimax_choose_action(&state, 6, 1, &pruned_action,
+        CHECK(minimax_choose_action(&state, MINIMAX_DEFAULT_DEPTH, 1, &pruned_action,
                                     &pruned_value, &pruned_stats));
         CHECK(plain_value == pruned_value);
         CHECK(plain_action.kind == pruned_action.kind &&
@@ -137,27 +190,161 @@ static void test_minimax_alpha_beta_equivalence_matrix(void)
     }
 }
 
-static void test_search_does_not_need_private_case_data(void)
+static void test_public_state_separation_from_hidden_truth(void)
 {
-    /* StrategyState deliberately has no Game pointer/coupable/real-alibi member. */
-    StrategyState s;
-    StrategyAction best;
-    int value;
+    /* Verify two games with identical public state but different hidden culprits/alibis
+       produce IDENTICAL StrategyState, Minimax action, utility, and node counts. */
+    Game g1, g2;
+    StrategyAction a1, a2;
+    int v1 = 0, v2 = 0;
+    MinimaxStats st1, st2;
+
+    init_game(&g1, MEDIUM, 101);
+    init_game(&g2, MEDIUM, 101);
+    /* Alter ONLY secret fields in g2 */
+    g2.coupable_id = (g1.coupable_id + 2) % NB_SUSPECTS;
+    for (int s = 0; s < NB_SUSPECTS; s++) {
+        g2.suspects[s].coupable = (s == g2.coupable_id);
+        g2.lieu_reel[s] = (g1.lieu_reel[s] + 1) % NB_PIECES;
+    }
+    game_sync_strategy(&g1);
+    game_sync_strategy(&g2);
+
+    CHECK(memcmp(&g1.strategy, &g2.strategy, sizeof(StrategyState)) == 0);
+    CHECK(minimax_choose_action(&g1.strategy, MINIMAX_DEFAULT_DEPTH, 1, &a1, &v1, &st1));
+    CHECK(minimax_choose_action(&g2.strategy, MINIMAX_DEFAULT_DEPTH, 1, &a2, &v2, &st2));
+    CHECK(a1.kind == a2.kind && a1.id == a2.id);
+    CHECK(v1 == v2);
+    CHECK(st1.nodes_visited == st2.nodes_visited && st1.cutoffs == st2.cutoffs);
+}
+
+static void test_real_game_integration_triggers_and_scoring(void)
+{
+    Game g;
+    StrategyAction chosen;
+    int val = 0;
     MinimaxStats stats;
-    strategy_init(&s, 0, 0, 600, 0);
-    CHECK(minimax_choose_action(&s, 6, 1, &best, &value, &stats));
-    CHECK(best.kind == STRATEGY_ACTION_TRAP);
-    CHECK(strategy_trap_name((StrategyTrap)best.id) != NULL);
+    char fb[MAX_TEXTE];
+    int collected = 0;
+    int rounds = 0;
+    unsigned int used_seen = 0u;
+    int real_culprit_before;
+
+    init_game(&g, MEDIUM, 42);
+    real_culprit_before = g.coupable_id;
+    CHECK(g.player_score == 0 && g.mnemosyne_score == 0);
+    CHECK(g.seconds_remaining == STRATEGY_INITIAL_SECONDS);
+    CHECK(!game_should_trigger_trap(&g));
+
+    /* Collect all 8 clues across rooms and verify trigger every 2 clues, max 3 traps,
+       no repeated trap type, and true culprit/clues untouched. */
+    for (int p = 0; p < NB_PIECES; p++) {
+        visiter_piece(&g, (Piece)p);
+        for (int i = 0; i < NB_INDICES_PARTIE; i++) {
+            if (indice_disponible(&g, i) && collecter_indice(&g, i) == 0) {
+                collected++;
+                CHECK(g.player_score >= collected * SCORE_CLUE_DISCOVERED);
+                if (collected % 2 == 1 && rounds < STRATEGY_MAX_ROUNDS) {
+                    CHECK(!game_should_trigger_trap(&g));
+                }
+                if (game_should_trigger_trap(&g)) {
+                    int prev_p = g.player_score;
+                    CHECK(game_trigger_trap(&g, &chosen, &val, &stats));
+                    CHECK((used_seen & (1u << (unsigned)chosen.id)) == 0u);
+                    used_seen |= (1u << (unsigned)chosen.id);
+                    rounds++;
+                    CHECK(g.defis_strat_declenches == rounds);
+                    CHECK(g.coupable_id == real_culprit_before);
+                    /* Respond optimally */
+                    StrategyResponse r = strategy_trap_response_for_choice((StrategyTrap)chosen.id, 0);
+                    CHECK(game_resolve_trap(&g, r, fb, sizeof fb));
+                    CHECK(strlen(fb) > 0);
+                    CHECK(g.player_score >= prev_p);
+                }
+            }
+        }
+    }
+    CHECK(collected == NB_INDICES_PARTIE);
+    CHECK(rounds == STRATEGY_MAX_ROUNDS);
+    CHECK(!game_should_trigger_trap(&g)); /* capped at 3 */
+    CHECK(g.coupable_id == real_culprit_before);
+
+    /* Ensure presenting same clue twice cannot farm points */
+    char rep[512];
+    int score_before = g.player_score;
+    CHECK(presenter_preuve(&g, 0, 0, rep, sizeof rep) == 0);
+    CHECK(g.player_score == score_before + SCORE_CLUE_ANALYZED);
+    int score_after_first = g.player_score;
+    CHECK(presenter_preuve(&g, 1, 0, rep, sizeof rep) == 0);
+    CHECK(g.player_score == score_after_first); /* already analyzed once */
+
+    /* Calling investigation_analyser twice must not double-score contradictions */
+    Analyse a;
+    interroger(&g, g.coupable_id, Q_LIEU, rep, sizeof rep);
+    investigation_analyser(&g, &a);
+    int sc1 = g.player_score;
+    investigation_analyser(&g, &a);
+    CHECK(g.player_score == sc1);
+}
+
+static void test_timer_pause_and_accusation_outcomes(void)
+{
+    Game g;
+    init_game(&g, EASY, 77);
+    /* Paused timer must not decrement */
+    CHECK(game_tick_timer(&g, 10.0f, 1) == 0);
+    CHECK(g.seconds_remaining == STRATEGY_INITIAL_SECONDS);
+    /* Running timer decrements smoothly */
+    CHECK(game_tick_timer(&g, 2.5f, 0) == 0);
+    CHECK(g.seconds_remaining == STRATEGY_INITIAL_SECONDS - 2);
+    CHECK(game_tick_timer(&g, 0.7f, 0) == 0);
+    CHECK(g.seconds_remaining == STRATEGY_INITIAL_SECONDS - 3);
+    /* Timeout defeat clamps to 0 */
+    CHECK(game_consume_seconds(&g, 9999) == 1);
+    CHECK(g.seconds_remaining == 0);
+    CHECK(g.etat == PARTIE_DEFAITE && g.timeout_defeat == 1);
+    CHECK(accuser(&g, g.coupable_id) == -1);
+
+    /* Tie score = defeat */
+    init_game(&g, EASY, 77);
+    g.player_score = 40;
+    g.mnemosyne_score = 40;
+    CHECK(accuser(&g, g.coupable_id) == 0);
+    CHECK(g.etat == PARTIE_DEFAITE && g.score_defeat == 1);
+
+    /* Lower score = defeat */
+    init_game(&g, EASY, 77);
+    g.player_score = 35;
+    g.mnemosyne_score = 40;
+    CHECK(accuser(&g, g.coupable_id) == 0);
+    CHECK(g.etat == PARTIE_DEFAITE && g.score_defeat == 1);
+
+    /* Strictly higher score + time > 0 + right culprit = victory */
+    init_game(&g, EASY, 77);
+    g.player_score = 45;
+    g.mnemosyne_score = 40;
+    CHECK(accuser(&g, g.coupable_id) == 1);
+    CHECK(g.etat == PARTIE_VICTOIRE);
+
+    /* Wrong accusation defeat */
+    init_game(&g, HARD, 77);
+    g.player_score = 100;
+    g.mnemosyne_score = 0;
+    CHECK(accuser(&g, (g.coupable_id + 1) % NB_SUSPECTS) == 0);
+    CHECK(g.etat == PARTIE_DEFAITE && g.wrong_accusation_defeat == 1);
 }
 
 int main(void)
 {
     test_initialization_and_actions();
-    test_trap_and_responses();
-    test_penalties_and_terminal_time();
+    test_all_four_traps_and_responses();
+    test_illegal_actions_and_terminal_time();
+    test_riddles_grading();
     test_minimax_matches_alpha_beta();
     test_minimax_alpha_beta_equivalence_matrix();
-    test_search_does_not_need_private_case_data();
+    test_public_state_separation_from_hidden_truth();
+    test_real_game_integration_triggers_and_scoring();
+    test_timer_pause_and_accusation_outcomes();
 
     printf("Strategy AI tests: %d checks, %d failures\n",
            tests_run, tests_failed);

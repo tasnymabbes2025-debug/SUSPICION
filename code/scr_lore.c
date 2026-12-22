@@ -115,8 +115,9 @@ static void puzzle(int d, Rectangle z)
     para(F_UI_M, 16, D->indice, z.x, yh, z.width, C_OR, 1.15f, -1);
     if (strcmp(essai, D->texte) == 0) {
         int gain = profil_valider_chiffre(&ui.profil, d);
-        ui_xp(gain, "message déchiffré");
-        if (!gain) son(SND_OK);
+        int gd = profil_valider_defi(&ui.profil, DEFI_CHIFFREMENT);
+        ui_xp(gain + gd, "message déchiffré");
+        if (!gain && !gd) son(SND_OK);
         g_doc_chiffre = -1;
     }
 }
@@ -168,7 +169,7 @@ void ecran_archives(void)
                 cadenas(z.x + z.width / 2, z.y + 70, 3.0f, C_GRIS);
                 char b[96]; snprintf(b, sizeof b, "Habilitation %d requise : %s", D->niveau, LORE_NIVEAUX[D->niveau]);
                 txt_c(F_TITRE, 26, b, z.x + z.width / 2, z.y + 150, C_OR);
-                para(F_UI_M, 20, "Gagnez des fragments en menant des enquêtes, en relevant les défis du laboratoire, en réussissant des quiz et des scénarios, ou en déchiffrant des messages.", z.x + 40, z.y + 200, z.width - 80, C_TEXTE_DOUX, 1.3f, -1);
+                para(F_UI_M, 20, "Gagnez des fragments en menant des enquêtes, en relevant les défis stratégiques, en réussissant des quiz et des scénarios, ou en déchiffrant des messages.", z.x + 40, z.y + 200, z.width - 80, C_TEXTE_DOUX, 1.3f, -1);
             } else {
                 txt(F_TITRE, 28, D->titre, z.x, z.y, C_OR_CLAIR);
                 char b[200]; snprintf(b, sizeof b, "%s  ·  %s  ·  %s", D->type, D->date, D->auteur);

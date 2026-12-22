@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include "strategy_game.h"
 
+#define MINIMAX_DEFAULT_DEPTH 6
+
 typedef struct {
     uint64_t nodes_visited;
     uint64_t leaves_evaluated;

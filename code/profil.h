@@ -6,7 +6,15 @@
 /* Progression persistante du joueur : habilitation, défis, documents lus, quiz...
    Fichier texte clé=valeur (lisible et robuste) ; la partie en cours est sauvegardée en binaire. */
 
-enum { DEFI_XOR = 0, DEFI_CERCLES, DEFI_SPIRALE, DEFI_RL, DEFI_BIAIS, DEFI_SURAPP, NB_DEFIS };
+enum {
+    DEFI_PIEGE_EVITE = 0,
+    DEFI_ENIGME,
+    DEFI_CONTRADICTION,
+    DEFI_VICTOIRE_COMPET,
+    DEFI_EXPERT_CHAINAGE,
+    DEFI_CHIFFREMENT,
+    NB_DEFIS
+};
 #define XP_DEFI      25
 #define XP_CHIFFRE   20
 #define XP_DOC       2

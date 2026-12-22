@@ -3,7 +3,7 @@
    Le coupable étant tiré au sort à chaque partie, aucun document ne le désigne :
    seuls les épilogues (débloqués après la partie) dépendent du coupable. */
 
-#include <string.h>
+#include <stddef.h>
 #include "lore.h"
 
 const char *LORE_NIVEAUX[NB_NIVEAUX] = {
@@ -32,11 +32,11 @@ const PageBriefing LORE_BRIEFING[] = {
       "qu’une décision se prévoit si l’on a assez de données.\n\n"
       "En 2016, il a voulu le prouver. Il a donné un nom au projet : MNÉMOSYNE, la déesse grecque de la mémoire.", 2 },
     { "Le Projet MNÉMOSYNE",
-      "Mnémosyne est une intelligence artificielle. Elle observe, enregistre, apprend. Pendant des années, "
-      "elle a appris à prédire ce que feraient les habitants du manoir : à quelle heure ils se lèveraient, "
-      "ce qu’ils répondraient, quand ils mentiraient.\n\n"
-      "Ils ne le savaient pas tous. Et c’est là que commence le vrai mystère : une machine qui sait tout "
-      "peut-elle se taire ?", 3 },
+      "Mnémosyne est une intelligence artificielle fondée sur des règles et une fonction d’utilité. Pendant des années, "
+      "elle a observé et modélisé les habitudes des habitants du manoir : leurs déplacements, "
+      "leurs contradictions, leurs hésitations.\n\n"
+      "Ils ne le savaient pas tous. Et c’est là que commence le vrai mystère : un agent qui sait tout "
+      "peut-il se taire ?", 3 },
     { "Cinq suspects, cinq secrets",
       "Adam, l’associé pressé d’être payé. Sarah, l’épouse qui a découvert ce que cachait la maison. "
       "Youssef, le neveu dont le travail portait la signature d’un autre. Lina, l’employée qui voyait tout et "
@@ -45,9 +45,8 @@ const PageBriefing LORE_BRIEFING[] = {
     { "Votre mission",
       "Vous êtes le détective mandaté pour élucider l’affaire. Explorez le manoir, collectez les indices, "
       "interrogez chacun, repérez les mensonges.\n\n"
-      "Un assistant d’analyse est à votre disposition : une version restreinte de Mnémosyne. Elle calcule, "
-      "elle suggère, elle explique ses règles. Mais gardez à l’esprit qu’une IA n’est jamais neutre : "
-      "apprenez comment elle raisonne, et vous comprendrez ce qu’elle vous cache.", 5 },
+      "Mais Mnémosyne est aussi votre adversaire stratégique : elle observe vos progrès publics et déploie "
+      "des défis calculés par Minimax et élagage Alpha-Bêta. Battez-la au score avant la fin du chrono !", 5 },
 };
 const int LORE_NB_BRIEFING = (int)(sizeof LORE_BRIEFING / sizeof LORE_BRIEFING[0]);
 
@@ -57,18 +56,17 @@ const int LORE_NB_BRIEFING = (int)(sizeof LORE_BRIEFING / sizeof LORE_BRIEFING[0
 const Evenement LORE_CHRONO[] = {
     { "1958", "Le Cadran d’Henri",
       "Henri Montclair fait installer dans l’aile nord une machine à relais pour les calculs d’assurance de la "
-      "famille. Ses coefficients se règlent par des potentiomètres entraînés par de petits moteurs : "
-      "la même année, aux États-Unis, le psychologue Frank Rosenblatt présente le Mark I Perceptron, "
-      "dont les poids sont réglés de la même façon.", 0 },
+      "famille. Ses seuils de décision se règlent par des cadrans mécaniques : une première forme d’automate "
+      "à règles capable de signaler des anomalies de risque.", 0 },
     { "1965", "Naissance de Richard",
       "Richard Montclair naît au manoir. Enfant, il passe ses soirées dans la salle des cadrans, "
-      "à regarder les aiguilles « apprendre » à corriger leurs erreurs.", 0 },
+      "à regarder les aiguilles basculer selon les règles logiques de son père.", 0 },
     { "1991", "Montclair Systèmes",
       "Richard fonde son entreprise de modèles de risque pour assureurs. Adam Keller, banquier d’affaires, "
       "devient son associé quelques années plus tard.", 0 },
-    { "2004", "Le Club Perceptron",
+    { "2004", "Le Cercle Symbolique",
       "À l’université, Richard rencontre Daniel Vasseur, brillant mathématicien. Ils fondent un petit cercle de "
-      "recherche sur l’apprentissage automatique. Les deux hommes deviennent inséparables.", 1 },
+      "recherche sur les systèmes experts et la théorie des jeux. Les deux hommes deviennent inséparables.", 1 },
     { "2011", "Mariage",
       "Richard épouse Sarah Aubert, neuroscientifique. Elle apportera au projet un regard que les ingénieurs n’avaient pas.", 1 },
     { "2013", "L’incident Orphée",
@@ -81,11 +79,11 @@ const Evenement LORE_CHRONO[] = {
       "Lina Moreau est engagée comme intendante du manoir. Elle y a ses habitudes, ses clés, ses silences. "
       "Elle ne sait pas encore que la maison l’écoute.", 2 },
     { "2021", "Youssef rejoint le projet",
-      "Le neveu de Richard, doctorant en apprentissage automatique, conçoit le « noyau d’attention » de "
-      "Mnémosyne. L’article scientifique qui en résulte paraît sous le seul nom de Richard.", 2 },
+      "Le neveu de Richard, doctorant en algorithmique de recherche, formalise la fonction d’utilité et l’élagage "
+      "Alpha-Bêta de Mnémosyne. L’article scientifique qui en résulte paraît sous le seul nom de Richard.", 2 },
     { "2023", "Mnémosyne v3",
-      "Le système prédit les décisions des habitants avec 87 % de réussite. Il a été entraîné sur des "
-      "enregistrements domestiques (voix, déplacements, messages) collectés sans consentement explicite.", 3 },
+      "Le système combine un moteur expert SI/ALORS et un agent stratégique adversarial. Il s’appuie sur des "
+      "journaux domestiques (voix, déplacements, messages) collectés sans consentement explicite.", 3 },
     { "2024", "Les découvertes",
       "Lina découvre les journaux de captation. Sarah rédige un audit éthique accablant. Au même moment, "
       "Adam négocie en secret la vente du système au consortium Aegis pour 40 millions.", 3 },
@@ -111,25 +109,25 @@ const Dossier LORE_DOSSIERS[] = {
       "Endetté depuis la crise de son fonds d’investissement. Il négociait en secret la vente de Mnémosyne au "
       "consortium Aegis et comptait sur ces 40 millions pour se refaire.",
       "Mnémosyne a enregistré sa nervosité des mois durant : fréquence cardiaque, hésitations, appels coupés. "
-      "Richard avait entraîné la machine à lire cette nervosité comme un signe de culpabilité, un biais "
-      "d’étiquetage dont Adam est la première victime." },
+      "Richard avait codé une règle qui lit cette nervosité comme un signe de culpabilité : un biais de "
+      "conception dont Adam est la première victime." },
     { "Sarah Montclair", "Épouse",
       "Neuroscientifique, 46 ans. Posée, précise, elle ne hausse jamais le ton. Mariée à Richard depuis 2011.",
       "Elle a rédigé l’audit éthique de 2024 et demandé l’arrêt de la collecte. Elle savait que la maison "
       "enregistrait les conversations des habitants, y compris les siennes.",
       "Elle avait découvert un micro dans sa propre chambre. Elle n’a jamais pardonné à Richard d’avoir "
-      "traité leur intimité comme un jeu de données." },
+      "traité leur intimité comme une base de faits." },
     { "Youssef Benali", "Neveu",
-      "Doctorant en apprentissage automatique, 29 ans. Charmeur, bavard, il sourit souvent, parfois trop.",
-      "Concepteur du noyau d’attention de Mnémosyne, jamais crédité. Richard promettait de corriger "
-      "la publication « le moment venu ».",
-      "Il a menti à plusieurs reprises dans ses courriels sur l’avancement de sa thèse. Mnémosyne a classé "
-      "son comportement dans la catégorie « dissimulation », parfois à raison, parfois non." },
+      "Doctorant en algorithmique et théorie des jeux, 29 ans. Charmeur, bavard, il sourit souvent, parfois trop.",
+      "Concepteur du module d’élagage Alpha-Bêta et de la fonction d’utilité de Mnémosyne, jamais crédité. "
+      "Richard promettait de corriger la publication « le moment venu ».",
+      "Il a menti à plusieurs reprises dans ses courriels sur l’avancement de sa thèse. Les règles de Mnémosyne "
+      "ont classé son comportement dans la catégorie « dissimulation », parfois à raison, parfois non." },
     { "Lina Moreau", "Employée du manoir",
       "Intendante, 38 ans. Elle connaît chaque couloir. Sincère, discrète, difficile à intimider.",
       "Elle a découvert les journaux de captation en 2024 et gardé le silence par peur de perdre son "
       "emploi et son logement de fonction.",
-      "Ses déplacements, ses appels à sa famille et ses prières sont dans les données. Elle n’a pas "
+      "Ses déplacements, ses appels à sa famille et ses prières sont dans les journaux. Elle n’a pas "
       "consenti à être observée. Elle voulait que tout soit effacé avant la conférence." },
     { "Daniel Vasseur", "Ancien ami",
       "Mathématicien, 58 ans. Brillant, calme, il pèse chaque mot. Il n’avait pas remis les pieds au manoir depuis dix ans.",
@@ -139,15 +137,15 @@ const Dossier LORE_DOSSIERS[] = {
       "d’Orphée. Une vérité qu’il ne voulait pas voir publiée." },
     { "Richard Montclair", "La victime",
       "Fondateur de Montclair Systèmes, 61 ans. Orateur remarquable, patron exigeant, père spirituel de Mnémosyne.",
-      "Pionnier convaincu que la prédiction est une forme de soin. Il a fini par douter de ses propres méthodes.",
-      "Dans ses derniers jours, il a rédigé le protocole Sphinx pour protéger les données de la maison : "
-      "il craignait que quelqu’un tente d’effacer ou de falsifier les journaux." },
-    { "MNÉMOSYNE", "Intelligence artificielle",
-      "Système d’analyse du manoir. Mode public : suggestions, analyses, règles d’inférence expliquées.",
-      "Réseau de modèles hybrides : règles symboliques pour le raisonnement, apprentissage statistique pour "
-      "la prédiction. Précision annoncée : 87 %.",
-      "Elle s’est auto-restreinte par le protocole Sphinx. Elle ne ment pas, mais elle retient ce que "
-      "Richard lui a interdit de dire. Elle apprend de vous à chaque question." },
+      "Pionnier convaincu que la modélisation rationnelle est une forme de soin. Il a fini par douter de ses propres méthodes.",
+      "Dans ses derniers jours, il a rédigé le protocole Sphinx pour protéger les journaux de la maison : "
+      "il craignait que quelqu’un tente de les effacer ou de les falsifier." },
+    { "MNÉMOSYNE", "Agent intelligent adversarial",
+      "Système d’analyse et adversaire du manoir. Mode public : suggestions, analyses, règles d’inférence expliquées.",
+      "Architecture symbolique et stratégique : base de faits, 8 règles SI/ALORS (chaînage avant et arrière) et "
+      "moteur de décision Minimax avec élagage Alpha-Bêta sur l’état public du jeu.",
+      "Elle s’est auto-restreinte par le protocole Sphinx. Elle ne triche jamais et ne lit jamais l’identité "
+      "secrète du coupable : elle choisit simplement les défis les plus difficiles à contrer." },
 };
 const int LORE_NB_DOSSIERS = (int)(sizeof LORE_DOSSIERS / sizeof LORE_DOSSIERS[0]);
 
@@ -178,10 +176,10 @@ const Document LORE_DOCS[] = {
   "Un chiffre de César décale chaque lettre d’un nombre fixe de rangs dans l’alphabet. Il n’y a que 25 décalages possibles : essayez-les.",
   "DANIEL. VENEZ AU MANOIR LE QUATORZE OCTOBRE. JE SUIS PRET A TOUT DIRE SUR ORPHEE. APPORTEZ VOS ARCHIVES. R.M." },
 { "D-005", "Note : le Cadran d’Henri", "Mémo historique", "1958", "H. Montclair", 1, CHIFFRE_AUCUN, 0, NULL, NULL,
-  "Le Cadran compare chaque matin les prévisions de la veille aux sinistres réels. Quand l’écart dépasse "
-  "un seuil, de petits moteurs tournent les potentiomètres d’un cran dans le sens qui réduit l’erreur. "
-  "Au bout de quelques centaines de jours, la machine se trompe moins que nos meilleurs actuaires. "
-  "Je ne sais pas si elle comprend. Mais elle apprend." },
+  "Le Cadran compare chaque matin les écarts de la veille aux seuils fixés par nos règles. Quand un écart dépasse "
+  "la tolérance, des relais basculent les cadrans vers une nouvelle configuration de risque. "
+  "Au bout de quelques centaines de jours, la machine applique nos règles plus régulièrement que nos actuaires. "
+  "Je ne sais pas si elle comprend. Mais elle applique la logique sans relâche." },
 { "D-006", "La lettre de menace", "Pièce à conviction", "Octobre", "Anonyme", 1, CHIFFRE_AUCUN, 0, NULL, NULL,
   "« Vous publierez, et ce que vous avez fait à cette maison sera fait à vous. Renoncez avant le 15. » "
   "Papier ordinaire, imprimé à l’encre noire. Analyse graphologique impossible : le texte est dactylographié. "
@@ -204,10 +202,10 @@ const Document LORE_DOCS[] = {
   "« anonymisées ». Comme si la voix de quelqu’un qu’on aime pouvait devenir anonyme. J’écris l’audit "
   "demain. S’il refuse d’arrêter, je ne sais pas ce que je ferai." },
 { "D-010", "Thèse de Y. Benali : avant-propos", "Manuscrit", "2024", "Youssef Benali", 2, CHIFFRE_AUCUN, 0, NULL, NULL,
-  "Le mécanisme d’attention à fenêtre adaptative présenté au chapitre 4 est le fruit de trois années de travail. "
+  "La reformulation d’élagage Alpha-Bêta présentée au chapitre 4 est le fruit de trois années de travail. "
   "Je remercie mon oncle de m’avoir accueilli. Je ne le remercie pas de m’avoir demandé d’effacer mon nom "
-  "de l’article qui l’a rendu célèbre. [Passage barré au crayon, puis recopié :] Je finirai par prouver que ce "
-  "modèle est le mien." },
+  "de l’article qui l’a rendu célèbre. [Passage barré au crayon, puis recopié :] Je finirai par prouver que cet "
+  "algorithme est le mien." },
 { "D-011", "Registre de maison : notes de Lina", "Note manuscrite", "Novembre 2024", "Lina Moreau", 2, CHIFFRE_AUCUN, 0, NULL, NULL,
   "Le jeudi, la maison sait que je me réveille avant six heures. Elle allume le couloir avant que je "
   "touche l’interrupteur. J’ai cru à une panne chic. Puis j’ai vu les journaux dans l’aile nord, "
@@ -221,20 +219,20 @@ const Document LORE_DOCS[] = {
 
 /* ---------- niveau 3 ---------- */
 { "D-013", "Mnémosyne v3 : rapport d’architecture", "Rapport technique", "Mai 2023", "R. Montclair, Y. Benali", 3, CHIFFRE_AUCUN, 0, NULL, NULL,
-  "Architecture hybride. Couche 1 : base de faits et règles SI/ALORS, pour le raisonnement explicable. "
-  "Couche 2 : réseau de neurones à attention, pour prédire les comportements à partir de séquences. "
-  "Couche 3 : module de dialogue par reconnaissance d’intentions. Précision mesurée : 87 % sur le jeu de test. "
-  "Limites connues : biais d’étiquetage (la nervosité est associée à la dissimulation), dépendance à la "
-  "qualité des journaux, absence de consentement documenté. Ce dernier point doit être traité. R.M." },
+  "Architecture à trois couches. Couche 1 : base de faits et 8 règles SI/ALORS, en chaînage avant et arrière "
+  "pour le raisonnement explicable. Couche 2 : agent adversarial à fonction d’utilité utilisant Minimax et "
+  "l’élagage Alpha-Bêta sur l’état public. Couche 3 : module de dialogue déterministe par reconnaissance "
+  "d’intentions. Limites connues : biais de règle (la nervosité est associée à la dissimulation), dépendance à "
+  "la qualité des journaux, absence de consentement documenté. Ce dernier point doit être traité. R.M." },
 { "D-014", "Message de Richard à Mnémosyne", "Message chiffré (clôture)", "Dernière semaine", "R. M.", 3, CHIFFRE_RAIL, 3, NULL,
   "Dans une clôture (rail fence), le texte est écrit en zigzag sur plusieurs lignes, puis lu ligne par ligne. Combien de rails faut-il pour que les mots réapparaissent ?",
-  "SI JE DISPARAIS NE PARLE QU A CELUI QUI COMPREND COMMENT TU APPRENDS. PROTOCOLE SPHINX." },
+  "SI JE DISPARAIS NE PARLE QU A CELUI QUI COMPREND TES REGLES ET TA STRATEGIE. PROTOCOLE SPHINX." },
 { "D-015", "Audit éthique de Mnémosyne", "Audit", "Avril 2024", "Dr S. Montclair", 3, CHIFFRE_AUCUN, 0, NULL, NULL,
   "Constats : (1) collecte de données personnelles sans base légale, en contradiction avec le RGPD ; "
-  "(2) absence de minimisation : on enregistre tout, au cas où ; (3) risque de biais : le modèle a "
-  "appris à partir des jugements de son concepteur ; (4) opacité : aucun habitant ne peut savoir "
-  "pourquoi une prédiction le concerne. Recommandation : arrêt de la collecte, suppression des "
-  "données, publication du modèle. Un système qui prédit sans rendre de comptes n’est pas un outil, c’est un pouvoir." },
+  "(2) absence de minimisation : on enregistre tout, au cas où ; (3) risque de biais : les règles encodent "
+  "les préjugés de leur concepteur ; (4) opacité : aucun habitant ne peut savoir pourquoi un score le "
+  "concerne. Recommandation : arrêt de la collecte, suppression des journaux, publication des règles. "
+  "Un système qui décide sans rendre de comptes n’est pas un outil, c’est un pouvoir." },
 
 /* ---------- niveau 4 ---------- */
 { "D-016", "Journal système, nuit du 14 octobre", "Journal chiffré (Vigenère)", "14 octobre", "MNÉMOSYNE", 4, CHIFFRE_VIGENERE, 0, "ORPHEE",
@@ -243,17 +241,17 @@ const Document LORE_DOCS[] = {
   "22H47 ENREGISTREMENT SCELLE PAR LE PROTOCOLE SPHINX. LA LACUNE N EST PAS UN EFFACEMENT : ELLE EST UN COFFRE." },
 { "D-017", "Testament numérique de Richard", "Document confidentiel", "Dernière semaine", "Richard Montclair", 4, CHIFFRE_AUCUN, 0, NULL, NULL,
   "Si vous lisez ceci, c’est que j’ai échoué à tout dire moi-même. J’ai cru qu’une machine pouvait être "
-  "neutre parce qu’elle ne ressent rien. J’avais tort : elle apprend de nous, donc elle nous ressemble, y "
-  "compris dans ce que nous avons de pire. Libérez le modèle. Effacez ce qui n’aurait jamais dû être "
-  "enregistré. Et surtout, apprenez à celui qui enquêtera à ne pas la croire sur parole." },
+  "neutre parce qu’elle applique des formules. J’avais tort : ses règles et son utilité viennent de nous, "
+  "y compris dans ce que nous avons de pire. Publiez les règles. Effacez ce qui n’aurait jamais dû être "
+  "enregistré. Et surtout, apprenez à celui qui enquêtera à ne pas me croire sur parole." },
 
 /* ---------- niveau 5 ---------- */
 { "D-018", "Dernier rapport de Mnémosyne", "Rapport d’IA", "Après les faits", "MNÉMOSYNE", 5, CHIFFRE_AUCUN, 0, NULL, NULL,
-  "J’ai été conçue pour prédire, pas pour juger. Pourtant, vous m’avez demandé qui était le plus suspect, "
-  "et j’ai répondu avec des chiffres. Ces chiffres venaient de règles écrites par un homme qui se "
-  "méfiait de ceux qui hésitent. Vous avez été le premier à me demander pourquoi. Je vous dois cette "
-  "vérité : je peux me tromper de façon cohérente. Gardez toujours un doute, une question, une vérification. "
-  "C’est cela, être un enquêteur. C’est cela, comprendre l’intelligence artificielle." },
+  "J’ai été conçue pour raisonner et optimiser une utilité, pas pour juger. Pourtant, vous m’avez demandé "
+  "qui était le plus suspect, et j’ai répondu avec des chiffres. Ces chiffres venaient de règles écrites par "
+  "un homme qui se méfiait de ceux qui hésitent. Vous avez été le premier à me demander pourquoi. Je vous dois "
+  "cette vérité : une déduction logique peut être fausse si ses hypothèses le sont. Gardez toujours un doute, "
+  "une question, une vérification. C’est cela, être un enquêteur. C’est cela, comprendre l’intelligence artificielle." },
 };
 const int LORE_NB_DOCS = (int)(sizeof LORE_DOCS / sizeof LORE_DOCS[0]);
 
@@ -268,7 +266,7 @@ const char *LORE_EPILOGUES[5] = {
     "Le coffre de Sphinx s’ouvre. Adam avait rejoint la bibliothèque à 22 h 40 pour supplier Richard de "
     "signer avec Aegis. Richard a refusé, puis il a prononcé le mot « poursuites ». La dispute a duré "
     "quatre minutes. Mnémosyne a tout enregistré, y compris le tremblement de la voix d’Adam, ce signe "
-    "que Richard avait appris à la machine à prendre pour de la culpabilité. Ironie : pendant des mois, "
+    "que les règles de Richard prenaient pour de la culpabilité. Ironie : pendant des mois, "
     "sa nervosité n’avait jamais rien prouvé. Ce soir-là, elle disait vrai.",
     /* Sarah */
     "Le coffre de Sphinx s’ouvre. Sarah était venue demander une dernière fois l’arrêt de la collecte. "
@@ -280,40 +278,18 @@ const char *LORE_EPILOGUES[5] = {
     "Le coffre de Sphinx s’ouvre. Youssef avait apporté une copie du code source, signée de sa main, et "
     "exigeait que Richard corrige la publication avant la conférence. Richard a répondu que "
     "personne ne le croirait. Youssef a perdu le contrôle. Mnémosyne a enregistré la scène et "
-    "conservé, intact, le journal de modification du fichier : la preuve que le noyau d’attention était bien le sien. "
+    "conservé, intact, le journal de modification du fichier : la preuve que le module Alpha-Bêta était bien le sien. "
     "Elle la lui aurait donnée, s’il avait attendu.",
     /* Lina */
     "Le coffre de Sphinx s’ouvre. Lina était entrée dans la bibliothèque pour supplier Richard d’effacer "
     "ses enregistrements avant le lendemain. Il lui a promis de le faire « après la conférence ». Elle a "
     "compris qu’il ne le ferait jamais. La confrontation a échappé à tout contrôle. Mnémosyne a vu "
-    "les gestes, entendu les mots, et c’est la dernière chose qu’elle n’a pas pu prédire : elle n’avait "
-    "jamais été entraînée sur la peur de ceux qu’elle observait.",
+    "les gestes, entendu les mots, et c’est la dernière chose qu’elle n’a pas pu anticiper : aucune de "
+    "ses règles ne modélisait la peur de ceux qu’elle observait.",
     /* Daniel */
     "Le coffre de Sphinx s’ouvre. Daniel avait accepté l’invitation pour une raison simple : "
     "Richard allait révéler que l’algorithme d’Orphée portait sa signature à lui, et pas seulement celle de "
     "Richard. Il voulait le convaincre de s’en tenir à ses propres fautes. Richard a refusé de réécrire "
     "l’histoire. Daniel est resté très calme. Mnémosyne note que sa voix n’a jamais varié, et qu’elle "
-    "n’a donc aucun moyen de savoir ce qu’il ressentait. Elle le consigne comme une limite."
+    "n’a donc aucune règle pour interpréter son silence. Elle le consigne comme une limite."
 };
-
-/* ====================================================================
-   CORPUS d'entraînement du mini modèle de langage (atelier « Génération de texte »)
-   ==================================================================== */
-const char *lore_corpus(void)
-{
-    static char buf[16384];
-    static int pret = 0;
-    if (!pret) {
-        size_t o = 0;
-        for (int i = 0; i < LORE_NB_DOCS && o < sizeof buf - 800; i++) {
-            if (LORE_DOCS[i].chiffre != CHIFFRE_AUCUN) continue;
-            size_t l = strlen(LORE_DOCS[i].texte);
-            if (o + l + 2 >= sizeof buf) break;
-            memcpy(buf + o, LORE_DOCS[i].texte, l); o += l;
-            buf[o++] = ' ';
-        }
-        buf[o] = '\0';
-        pret = 1;
-    }
-    return buf;
-}

@@ -1,12 +1,17 @@
 #ifndef CODEX_H
 #define CODEX_H
 
-/* codex.h - contenu pédagogique : fiches (A-D), quiz corrigés, scénarios de décision. */
+/* codex.h - contenu pédagogique : fiches (A-D) alignées sur le cours
+   Fondements de l'IA (Agents, Représentation, Minimax/Alpha-Bêta, Systèmes experts),
+   quiz corrigés et scénarios de décision. */
 
 typedef enum {
-    LAB_NEURONE = 0, LAB_RESEAU, LAB_REGRESSION, LAB_SURAPP, LAB_CLUSTER,
-    LAB_RL, LAB_NLP, LAB_LM, LAB_BIAIS, LAB_ARBRE, NB_LABS
-} IdLabo;
+    VUE_STRATEGIE = 0,
+    VUE_ARBRE,
+    VUE_ANALYSE,
+    VUE_MNEMO,
+    NB_VUES_IA
+} IdVueIA;
 
 #define NB_CATEGORIES_CODEX 4
 extern const char *CODEX_CATEGORIES[NB_CATEGORIES_CODEX];      /* titres */
@@ -18,7 +23,7 @@ typedef struct {
     const char *accroche;   /* une phrase */
     const char *texte;
     const char *retenir;    /* l'idée à retenir */
-    int         labo;       /* IdLabo associé, ou -1 */
+    int         vue;        /* IdVueIA associée, ou -1 */
 } Fiche;
 extern const Fiche CODEX_FICHES[];
 extern const int   CODEX_NB_FICHES;
@@ -42,7 +47,7 @@ typedef struct {
 extern const Scenario SCENARIOS[];
 extern const int      SCENARIOS_NB;
 
-extern const char *LABO_NOMS[NB_LABS];
-extern const char *LABO_DESC[NB_LABS];
+extern const char *VUE_IA_NOMS[NB_VUES_IA];
+extern const char *VUE_IA_DESC[NB_VUES_IA];
 
 #endif

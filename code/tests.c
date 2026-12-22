@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#include "ml.h"
+#include "text_utils.h"
 #include "crypto.h"
 #include "profil.h"
 #include "lore.h"
@@ -315,15 +315,29 @@ static void t09(void)
     CHECK(strstr(a.conclusion, g.suspects[c].nom) != NULL);
 }
 
-/* ================= T10 : accusation juste ================= */
+/* ================= T10 : accusation juste & condition de score ================= */
 static void t10(void)
 {
-    titre("T10 Accusation juste");
+    titre("T10 Accusation juste (victoire si score > MNEMOSYNE, sinon defaite)");
     Game g;
     init_game(&g, EASY, 51);
-    CHECK(accuser(&g, g.coupable_id) == 1);
+    g.player_score = 0;
+    g.mnemosyne_score = 0;
+    CHECK(accuser(&g, g.coupable_id) == 0);                          /* egalite = defaite au score */
+    CHECK(g.etat == PARTIE_DEFAITE && g.score_defeat == 1);
+
+    init_game(&g, EASY, 51);
+    g.player_score = 20;
+    g.mnemosyne_score = 25;
+    CHECK(accuser(&g, g.coupable_id) == 0);                          /* inferieur = defaite au score */
+    CHECK(g.etat == PARTIE_DEFAITE && g.score_defeat == 1);
+
+    init_game(&g, EASY, 51);
+    g.player_score = 30;
+    g.mnemosyne_score = 10;
+    CHECK(accuser(&g, g.coupable_id) == 1);                          /* strictement superieur + temps > 0 */
     CHECK(g.etat == PARTIE_VICTOIRE);
-    CHECK(accuser(&g, 0) == -1);                                      /* partie terminee */
+    CHECK(accuser(&g, 0) == -1);                                     /* partie terminee */
 }
 
 /* ================= T11 : accusation fausse ================= */
@@ -355,6 +369,8 @@ static void t12(void)
     interroger(&g, 0, Q_LIEU, rep, sizeof rep);
     tout_decouvrir(&g);
     Analyse a; investigation_analyser(&g, &a);
+    g.player_score = 20;
+    g.mnemosyne_score = 0;
     accuser(&g, g.coupable_id);
     CHECK(g.etat == PARTIE_VICTOIRE);
 
@@ -416,163 +432,20 @@ static void t14(void)
     CHECK(a.nb_suggestions == 1);                       /* aide faible */
 }
 
-/* ================= T15 : réseau de neurones (rétropropagation) ================= */
-static void t15(void)
-{
-    titre("T15 Reseau de neurones : XOR, cercles, spirale, caracteristiques");
-    Donnees d;
-    int tailles[2] = {6, 6};
-    int ok_xor = 0;
-    for (unsigned seed = 1; seed <= 6; seed++) {
-        Reseau r; float acc;
-        ml_donnees_generer(&d, DS_XOR, 200, 0.0f, seed);
-        int h[1] = {5};
-        ml_reseau_init(&r, FEAT_X | FEAT_Y, 1, h, ACT_TANH, seed * 13);
-        float l0 = ml_reseau_evaluer(&r, &d, NULL);
-        for (int e = 0; e < 400; e++) ml_reseau_epoque(&r, &d, 0.1f);
-        float l1 = ml_reseau_evaluer(&r, &d, &acc);
-        CHECK(l1 < l0);                              /* la perte diminue */
-        if (acc > 0.95f) ok_xor++;
-    }
-    CHECK(ok_xor >= 5);                              /* XOR appris dans la plupart des cas */
-
-    /* un perceptron seul (0 couche cachée) ne sait pas apprendre XOR */
-    Reseau p; float acc;
-    ml_donnees_generer(&d, DS_XOR, 200, 0.0f, 3);
-    ml_reseau_init(&p, FEAT_X | FEAT_Y, 0, NULL, ACT_TANH, 5);
-    for (int e = 0; e < 300; e++) ml_reseau_epoque(&p, &d, 0.1f);
-    ml_reseau_evaluer(&p, &d, &acc);
-    CHECK(acc < 0.80f);
-    /* ... mais avec la caractéristique x*y il devient trivial */
-    ml_reseau_init(&p, FEAT_X | FEAT_Y | FEAT_XY, 0, NULL, ACT_TANH, 5);
-    for (int e = 0; e < 300; e++) ml_reseau_epoque(&p, &d, 0.1f);
-    ml_reseau_evaluer(&p, &d, &acc);
-    CHECK(acc > 0.95f);
-
-    /* deux groupes : linéairement séparables */
-    Reseau r;
-    ml_donnees_generer(&d, DS_BLOBS, 200, 0.0f, 4);
-    ml_reseau_init(&r, FEAT_X | FEAT_Y, 0, NULL, ACT_SIGMOIDE, 9);
-    for (int e = 0; e < 200; e++) ml_reseau_epoque(&r, &d, 0.3f);
-    ml_reseau_evaluer(&r, &d, &acc);
-    CHECK(acc > 0.95f);
-
-    /* sorties dans [0,1], pas de NaN */
-    ml_reseau_init(&r, FEAT_X | FEAT_Y, 2, tailles, ACT_RELU, 21);
-    for (int k = 0; k < 50; k++) {
-        float v = ml_reseau_predire(&r, (float)k / 25.0f - 1.0f, 0.3f);
-        CHECK(v >= 0.0f && v <= 1.0f);
-    }
-    CHECK(ml_reseau_nb_neurones(&r) == 12);
-}
-
-/* ================= T16 : k-means, k-NN, régression, polynômes ================= */
-static void t16(void)
-{
-    titre("T16 k-means, k-NN, descente de gradient, polynomes");
-    Donnees d;
-    ml_donnees_generer(&d, DS_BLOBS, 120, 0.0f, 8);
-    KMeans km; km.n = d.n;
-    for (int i = 0; i < d.n; i++) { km.x[i][0] = d.x[i][0]; km.x[i][1] = d.x[i][1]; }
-    ml_kmeans_init(&km, 2, 3);
-    float prec = 1e30f; int stable = 0;
-    for (int it = 0; it < 30; it++) {
-        int ch = ml_kmeans_pas(&km);
-        CHECK(km.inertie <= prec + 1e-3f);           /* l'inertie ne remonte jamais */
-        prec = km.inertie;
-        if (ch == 0) { stable = 1; break; }
-    }
-    CHECK(stable);
-    int bon = 0;
-    for (int i = 0; i < d.n; i++) bon += (km.aff[i] == d.y[i]);
-    CHECK(bon > 100 || bon < 20);                    /* clusters ~ classes (à l'étiquette près) */
-
-    float p;
-    CHECK(ml_knn(&d, 0.5f, 0.4f, 5, &p) == 1 && p > 0.8f);
-    CHECK(ml_knn(&d, -0.5f, -0.4f, 5, &p) == 0 && p < 0.2f);
-
-    float x[40], y[40], w = 0, b = 0;
-    for (int i = 0; i < 40; i++) { x[i] = (float)i / 20.0f - 1.0f; y[i] = 0.8f * x[i] + 0.2f; }
-    float m0 = ml_regression_mse(x, y, 40, w, b);
-    for (int i = 0; i < 400; i++) ml_regression_pas(x, y, 40, &w, &b, 0.3f);
-    CHECK(ml_regression_mse(x, y, 40, w, b) < m0 * 0.001f);
-    CHECK(fabsf(w - 0.8f) < 0.05f && fabsf(b - 0.2f) < 0.05f);
-
-    double c[13];
-    for (int i = 0; i < 40; i++) y[i] = 1.0f - 2.0f * x[i] * x[i];
-    CHECK(ml_poly_ajuster(x, y, 40, 2, c) == 1);
-    CHECK(fabs(c[0] - 1.0) < 1e-3 && fabs(c[1]) < 1e-3 && fabs(c[2] + 2.0) < 1e-3);
-    CHECK(fabs(ml_poly_eval(c, 2, 0.5) - 0.5) < 1e-3);
-    CHECK(ml_poly_ajuster(x, y, 40, 13, c) == 0);    /* degré invalide */
-}
-
-/* ================= T17 : Q-learning ================= */
-static void t17(void)
-{
-    titre("T17 Apprentissage par renforcement (Q-learning)");
-    Grille g;
-    ml_grille_init(&g, 5);
-    int xs[64], ys[64];
-    CHECK(ml_grille_chemin(&g, xs, ys, 64) == 0);    /* avant apprentissage : pas de chemin fiable */
-    for (int i = 0; i < 40000 && g.episodes < 1500; i++) ml_grille_pas(&g);
-    CHECK(g.episodes >= 1500);
-    CHECK(g.succes > 100);
-    g.eps = 0.0f;
-    int n = ml_grille_chemin(&g, xs, ys, 64);
-    CHECK(n >= 15 && n <= 17);                       /* chemin court : 14 pas = 15 cases */
-    int piege = 0;
-    for (int i = 0; i < n; i++) piege += g.piege[ys[i]][xs[i]] + g.mur[ys[i]][xs[i]];
-    CHECK(piege == 0);
-    CHECK(xs[n - 1] == g.but_x && ys[n - 1] == g.but_y);
-    ml_grille_reset_q(&g);
-    CHECK(g.episodes == 0 && g.q[2][2][1] == 0.0f);
-}
-
-/* ================= T18 : NLP et modèle de langage ================= */
+/* ================= T18 : traitement deterministe du texte ================= */
 static void t18(void)
 {
-    titre("T18 NLP : normalisation, jetons, distance d'edition, bigrammes");
+    titre("T18 Utilitaires texte deterministes : normalisation, jetons, mots vides, Levenshtein");
     char norm[128], tok[16][24];
-    ml_nlp_normaliser("  Où étiez-vous, à l'heure du crime ?!  ", norm, sizeof norm);
+    text_normaliser("  Où étiez-vous, à l'heure du crime ?!  ", norm, sizeof norm);
     CHECK(strcmp(norm, "ou etiez vous a l heure du crime") == 0);
-    ml_nlp_normaliser("ÉCOLE Œuvre ça", norm, sizeof norm);
+    text_normaliser("ÉCOLE Œuvre ça", norm, sizeof norm);
     CHECK(strcmp(norm, "ecole oeuvre ca") == 0);
-    CHECK(ml_nlp_jetons("Qui est le coupable ?", tok, 16) == 4);
-    CHECK(ml_nlp_vide("le") && !ml_nlp_vide("coupable"));
-    CHECK(ml_distance_edition("coupable", "coupabel") == 2);
-    CHECK(ml_distance_edition("indice", "indice") == 0);
-    CHECK(ml_distance_edition("", "abc") == 3);
-
-    static ModeleLangue lm;
-    ml_lm_entrainer(&lm, "Le chat dort. Le chat mange. Le chien dort. Le chat dort.");
-    const char *mots[8]; float pr[8];
-    int n = ml_lm_suivants(&lm, "chat", 1.0f, 8, mots, pr);
-    CHECK(n == 2 && strcmp(mots[0], "dort") == 0);
-    CHECK(fabsf(pr[0] - 2.0f / 3.0f) < 1e-3f);       /* 2 fois sur 3 */
-    int n2 = ml_lm_suivants(&lm, "chat", 0.2f, 8, mots, pr);
-    CHECK(n2 == 2 && pr[0] > 0.95f);                 /* température basse : quasi déterministe */
-    int n3 = ml_lm_suivants(&lm, "chat", 20.0f, 8, mots, pr);
-    CHECK(n3 == 2 && pr[0] < 0.60f);                 /* température haute : distribution aplatie */
-    unsigned rng = 9; char out[200];
-    CHECK(ml_lm_generer(&lm, "Le", 8, 1.0f, &rng, out, sizeof out) == 1);
-    CHECK(strlen(out) > 5);
-}
-
-/* ================= T19 : équité ================= */
-static void t19(void)
-{
-    titre("T19 Biais algorithmique : le seuil unique penalise le groupe 1");
-    Candidat c[EQ_N]; Equite e;
-    ml_equite_generer(c, 4);
-    float seuil[2] = {0.1f, 0.1f};
-    ml_equite_evaluer(c, EQ_N, seuil, &e);
-    CHECK(e.tpr[0] > e.tpr[1] + 0.15f);              /* le groupe 1 est désavantagé */
-    CHECK(e.ecart_parite > 0.1f);
-    float seuil2[2] = {0.1f, -0.5f};                 /* seuils corrigés */
-    Equite f;
-    ml_equite_evaluer(c, EQ_N, seuil2, &f);
-    CHECK(f.ecart_tpr < e.ecart_tpr);
-    CHECK(f.precision > 0.7f);
+    CHECK(text_tokenize("Qui est le coupable ?", tok, 16) == 4);
+    CHECK(text_is_stopword("le") && !text_is_stopword("coupable"));
+    CHECK(text_edit_distance("coupable", "coupabel") == 2);
+    CHECK(text_edit_distance("indice", "indice") == 0);
+    CHECK(text_edit_distance("", "abc") == 3);
 }
 
 /* ================= T20 : chiffrements ================= */
@@ -612,8 +485,8 @@ static void t21(void)
     Profil p, q;
     profil_init(&p);
     CHECK(profil_niveau(&p) == 0);
-    CHECK(profil_valider_defi(&p, DEFI_XOR) == XP_DEFI);
-    CHECK(profil_valider_defi(&p, DEFI_XOR) == 0);            /* une seule fois */
+    CHECK(profil_valider_defi(&p, DEFI_PIEGE_EVITE) == XP_DEFI);
+    CHECK(profil_valider_defi(&p, DEFI_PIEGE_EVITE) == 0);            /* une seule fois */
     CHECK(profil_niveau(&p) == 0 && p.xp == XP_DEFI);
     CHECK(profil_gagner(&p, 10) == 1 && profil_niveau(&p) == 1);   /* 35 >= 30 */
     CHECK(profil_niveau_xp(99) == 1 && profil_niveau_xp(100) == 2 && profil_niveau_xp(9999) == 5);
@@ -673,22 +546,21 @@ static void t22(void)
     for (int n = 0; n < NB_NIVEAUX; n++) CHECK(par_niveau[n] >= 1);   /* chaque habilitation débloque du contenu */
     for (int i = 1; i < NB_NIVEAUX; i++) CHECK(LORE_SEUILS_XP[i] > LORE_SEUILS_XP[i - 1]);
     for (int i = 0; i < 5; i++) CHECK(strlen(LORE_EPILOGUES[i]) > 200 && strlen(LORE_EPILOGUE_TITRES[i]) > 5);
-    CHECK(strlen(lore_corpus()) > 1500);
     /* aucun document public ne désigne un coupable */
     for (int i = 0; i < LORE_NB_DOCS; i++) {
         CHECK(strstr(LORE_DOCS[i].texte, "coupable est") == NULL);
         CHECK(strstr(LORE_DOCS[i].texte, "a tué") == NULL);
     }
-    /* contenu pédagogique */
-    CHECK(CODEX_NB_FICHES >= 37 && QUIZ_NB == 32 && SCENARIOS_NB == 6);
+    /* contenu pédagogique aligné sur le cours I-IV */
+    CHECK(CODEX_NB_FICHES == 32 && QUIZ_NB == 32 && SCENARIOS_NB == 6);
     int parc[4] = {0}, parq[4] = {0};
     for (int i = 0; i < CODEX_NB_FICHES; i++) {
         CHECK(CODEX_FICHES[i].cat >= 0 && CODEX_FICHES[i].cat < 4);
-        CHECK(CODEX_FICHES[i].labo >= -1 && CODEX_FICHES[i].labo < NB_LABS);
-        CHECK(strlen(CODEX_FICHES[i].texte) > 250);
+        CHECK(CODEX_FICHES[i].vue >= -1 && CODEX_FICHES[i].vue < NB_VUES_IA);
+        CHECK(strlen(CODEX_FICHES[i].texte) > 150);
         parc[CODEX_FICHES[i].cat]++;
     }
-    CHECK(parc[0] == 12 && parc[1] == 9 && parc[2] == 8 && parc[3] == 8);
+    for (int k = 0; k < 4; k++) CHECK(parc[k] == 8);
     for (int i = 0; i < QUIZ_NB; i++) {
         CHECK(QUIZ_QUESTIONS[i].bonne >= 0 && QUIZ_QUESTIONS[i].bonne < 4);
         for (int k = 0; k < 4; k++) CHECK(QUIZ_QUESTIONS[i].choix[k] != NULL && strlen(QUIZ_QUESTIONS[i].choix[k]) > 0);
@@ -762,7 +634,7 @@ int main(void)
     printf("=== TESTS SUSPICION - THE AI DETECTIVE ===\n\n");
     t01(); t02(); t03(); t04(); t05(); t05b(); t06();
     t07(); t08(); t09(); t10(); t11(); t12(); t13(); t14();
-    t15(); t16(); t17(); t18(); t19(); t20(); t21(); t22(); t23();
+    t18(); t20(); t21(); t22(); t23();
     printf("\n%d verifications, %d echec(s).\n", total, echecs);
     printf(echecs == 0 ? "TOUS LES TESTS PASSENT.\n" : "CERTAINS TESTS ECHOUENT.\n");
     return echecs == 0 ? 0 : 1;

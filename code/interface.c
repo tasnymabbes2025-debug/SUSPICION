@@ -96,22 +96,22 @@ void barre_navigation(void)
     DrawLine(0, 644, LARGEUR, 644, Fade(C_OR, 0.5f));
     static const struct { const char *l; int e; } B[] = {
         {"Carte", E_CARTE}, {"Indices", E_INDICES}, {"Suspects", E_SUSPECTS},
-        {"Analyse IA", E_ANALYSE}, {"Mnémosyne", E_MNEMO}, {"Accuser", E_ACCUSATION}
+        {"Analyse", E_ANALYSE}, {"Stratégie", E_STRATEGIE}, {"Mnémosyne", E_MNEMO}, {"Accuser", E_ACCUSATION}
     };
-    float x = 24;
-    for (int i = 0; i < 6; i++) {
-        Rectangle r = { x, 654, 150, 46 };
+    float x = 16;
+    for (int i = 0; i < 7; i++) {
+        Rectangle r = { x, 654, 126, 46 };
         int actif = ui.ecran == B[i].e || (ui.ecran == E_INTERRO && B[i].e == E_SUSPECTS);
-        int style = (B[i].e == E_ANALYSE || B[i].e == E_MNEMO) ? STYLE_NEON : (B[i].e == E_ACCUSATION ? STYLE_DANGER : STYLE_OR);
+        int style = (B[i].e == E_ANALYSE || B[i].e == E_STRATEGIE || B[i].e == E_MNEMO) ? STYLE_NEON : (B[i].e == E_ACCUSATION ? STYLE_DANGER : STYLE_OR);
         if (bouton_s(r, B[i].l, !actif, style)) aller(B[i].e);
-        x += 158;
+        x += 132;
     }
     char b[96];
-    snprintf(b, sizeof b, "Questions  %d / %d", ui.jeu.questions_restantes, ui.jeu.params.max_questions);
-    txt_d(F_UI, 20, b, 1256, 654, C_TEXTE);
-    snprintf(b, sizeof b, "Accusations  %d", ui.jeu.accusations_restantes);
-    txt_d(F_UI, 20, b, 1256, 678, C_OR_CLAIR);
-    txt_d(F_UI_M, 15, "Échap : pause", 1100, 672, C_GRIS);
+    int mm = ui.jeu.seconds_remaining / 60, ss = ui.jeu.seconds_remaining % 60;
+    snprintf(b, sizeof b, "%02d:%02d  ·  D:%d  M:%d", mm, ss, ui.jeu.player_score, ui.jeu.mnemosyne_score);
+    txt_d(F_MONO, 19, b, 1260, 652, ui.jeu.seconds_remaining <= 60 ? C_ROUGE : C_OR_CLAIR);
+    snprintf(b, sizeof b, "Q:%d/%d · Acc:%d · Défis:%d/3", ui.jeu.questions_restantes, ui.jeu.params.max_questions, ui.jeu.accusations_restantes, ui.jeu.defis_strat_declenches);
+    txt_d(F_UI_M, 17, b, 1260, 678, C_TEXTE_DOUX);
 }
 
 /* ====================================================================
@@ -166,7 +166,7 @@ void ecran_menu(void)
     if (bouton((Rectangle){cx1, y0 + 164, w, 54}, "Dossier Montclair", 1)) { ui.page = 0; ui.page_t = 0; ui.depuis_menu = 1; aller(E_HISTOIRE); }
     if (bouton((Rectangle){cx1, y0 + 228, w, 54}, "Instructions", 1)) aller(E_INSTRUCTIONS);
 
-    if (bouton_s((Rectangle){cx2, y0 + 36, w, 54}, "Laboratoire IA", 1, STYLE_NEON)) aller(E_LABO);
+    if (bouton_s((Rectangle){cx2, y0 + 36, w, 54}, "IA Stratégique", 1, STYLE_NEON)) aller(E_STRATEGIE);
     if (bouton_s((Rectangle){cx2, y0 + 100, w, 54}, "Codex de l’IA", 1, STYLE_NEON)) aller(E_CODEX);
     if (bouton_s((Rectangle){cx2, y0 + 164, w, 54}, "Défis, Quiz & Scénarios", 1, STYLE_NEON)) aller(E_DEFIS);
     if (bouton_s((Rectangle){cx2, y0 + 228, w, 54}, "Archives & Mnémosyne", 1, STYLE_NEON)) { ui.arch_tab = 0; aller(E_ARCHIVES); }
@@ -191,18 +191,18 @@ void ecran_instructions(void)
     Rectangle p = { 120, 150, 1040, 480 };
     cadre_or(p, (Color){14, 12, 24, 245}, C_OR, 0.2f);
     const char *t[4] = {
-        "BUT : un meurtre, cinq suspects, un seul coupable (tiré au sort à chaque partie). Désignez-le avant d’épuiser vos accusations.\n\n"
-        "1. Carte du manoir : visitez les pièces. En mode Facile les indices apparaissent seuls ; sinon, examinez les objets un par un.\n"
-        "2. Indices : chaque indice peut incriminer, innocenter ou n’être qu’une fausse piste. En mode Difficile, certains n’apparaissent qu’après d’autres.\n"
-        "3. Suspects : posez des questions (leur nombre est limité) ou présentez-leur un indice découvert pour tester leur réaction. La pression monte à chaque question, et finit par faire craquer un menteur.\n"
-        "4. Accusation : une mauvaise accusation vous coûte une tentative. Plus la difficulté est haute, moins vous en avez.",
-        "Mnémosyne est une IA symbolique à base de règles, puis un assistant conversationnel.\n\n"
-        "• Analyse IA : scores de suspicion, contradictions détectées, suggestions de questions. L’onglet « Raisonnement » montre les 8 règles SI/ALORS et le chaînage arrière : l’IA explique chaque conclusion.\n"
-        "• Mnémosyne : posez-lui vos questions par écrit. Ce qu’elle accepte de répondre dépend de votre habilitation.\n"
-        "• Laboratoire : réseaux de neurones, régression, k-means, apprentissage par renforcement, NLP, biais… des expériences réelles, pas des animations.\n"
-        "• Gardez un esprit critique : une IA se trompe de façon cohérente. C’est l’enjeu caché de cette enquête.",
-        "Vous gagnez des FRAGMENTS (points d’habilitation) en : gagnant des enquêtes, relevant les défis du laboratoire, réussissant des quiz, résolvant des scénarios de décision et déchiffrant des messages.\n\n"
-        "Six niveaux d’habilitation (du Visiteur au Confident de Mnémosyne) débloquent les archives classifiées, les dossiers des personnages et les réponses les plus profondes de l’IA. Le dernier niveau ouvre le coffre du protocole Sphinx.\n\n"
+        "BUT : un meurtre, cinq suspects, un seul coupable (tiré au sort). Pour gagner, vous devez accuser le vrai coupable AVANT la fin des 600 secondes ET avec un score STRICTEMENT supérieur à celui de MNÉMOSYNE.\n\n"
+        "1. Carte du manoir : visitez les pièces et collectez des indices (+10 pts par indice). Tous les 2 nouveaux indices, MNÉMOSYNE déclenche un défi stratégique (3 maximum par partie).\n"
+        "2. Suspects : posez des questions ou présentez un indice (+5 pts une fois par indice). La pression fait craquer les menteurs.\n"
+        "3. Contradictions : chaque nouvelle contradiction détectée par le système expert rapporte +10 pts.\n"
+        "4. Accusation : égalité au score, score inférieur, mauvaise accusation ou chrono à 0 = défaite.",
+        "MNÉMOSYNE est un agent intelligent fondé sur un modèle et une utilité (aucun apprentissage automatique).\n\n"
+        "• Analyse IA (Système expert) : base de faits, 8 règles SI/ALORS, chaînage avant et chaînage arrière pour expliquer chaque soupçon.\n"
+        "• IA Stratégique (Minimax & Alpha-Bêta) : MNÉMOSYNE n’accède qu’à l’état public (jamais au coupable secret) et choisit le meilleur défi à profondeur 6.\n"
+        "• Arbre de décision : inspectez le vrai flux logique qui décide si un suspect dit la vérité, ment ou avoue.\n"
+        "• Terminal MNÉMOSYNE : dialogue déterministe par jetons, mots vides et distance d’édition.",
+        "Vous gagnez des FRAGMENTS (points d’habilitation) en : remportant des enquêtes compétitives, déjouant les pièges et énigmes de MNÉMOSYNE, consultant le chaînage expert, réussissant des quiz/scénarios et déchiffrant des messages.\n\n"
+        "Six niveaux d’habilitation (du Visiteur au Confident de Mnémosyne) débloquent les archives classifiées, les dossiers des personnages et les réponses les plus profondes de l’IA.\n\n"
         "Votre progression est sauvegardée automatiquement, ainsi que la partie en cours.",
         "Échap : pause / retour          F11 : plein écran          M : couper ou remettre le son\n"
         "Clic : sélectionner               Molette : faire défiler les textes longs\n"
@@ -313,7 +313,11 @@ void ecran_resultat(void)
     titre_ecran("Résultat");
     Color c = vic ? C_OR_CLAIR : C_ROUGE;
     txt_lueur(F_LOGO, 80, vic ? "VICTOIRE !" : "DÉFAITE", LARGEUR / 2.0f, 92, c, vic ? C_OR : C_ROUGE);
-    txt_c(F_LECTURE, 30, vic ? "Vous avez découvert le coupable !" : "Le coupable vous a échappé…", LARGEUR / 2.0f, 186, C_TEXTE);
+    const char *sous_titre = vic ? "Vous avez démasqué le coupable et battu MNÉMOSYNE !"
+        : (g->timeout_defeat ? "Temps écoulé : le chronomètre a atteint 00:00."
+        : (g->score_defeat ? "Bon coupable accusé, mais votre score ne dépasse pas celui de MNÉMOSYNE."
+        : "Le coupable vous a échappé…"));
+    txt_c(F_LECTURE, 28, sous_titre, LARGEUR / 2.0f, 186, C_TEXTE);
 
     Rectangle pr = { 110, 238, 230, 270 };
     laurier(pr.x + pr.width / 2, pr.y + pr.height / 2, 150, 140);
@@ -324,12 +328,12 @@ void ecran_resultat(void)
     txt(F_TITRE, 26, b, 384, 256, C_OR_CLAIR);
     snprintf(b, sizeof b, "%s (%s)", g->suspects[g->coupable_id].role, nom_personnalite(g->suspects[g->coupable_id].personnalite));
     txt(F_UI_M, 19, b, 384, 292, C_TEXTE_DOUX);
-    int posees = g->questions_posees, accus = g->params.max_accusations - g->accusations_restantes;
-    snprintf(b, sizeof b, "Questions posées : %d / %d", posees, g->params.max_questions); txt(F_UI, 22, b, 384, 336, C_TEXTE);
-    snprintf(b, sizeof b, "Accusations : %d / %d", accus, g->params.max_accusations);    txt(F_UI, 22, b, 384, 368, C_TEXTE);
-    snprintf(b, sizeof b, "Indices trouvés : %d / %d", nb_indices_decouverts(g), NB_INDICES_PARTIE); txt(F_UI, 22, b, 384, 400, C_TEXTE);
+    snprintf(b, sizeof b, "Score Détective : %d", g->player_score); txt(F_UI, 22, b, 384, 330, C_VERT);
+    snprintf(b, sizeof b, "Score MNÉMOSYNE : %d", g->mnemosyne_score); txt(F_UI, 22, b, 384, 360, C_NEON2);
+    snprintf(b, sizeof b, "Temps restant : %02d:%02d", g->seconds_remaining / 60, g->seconds_remaining % 60); txt(F_UI, 22, b, 384, 390, C_TEXTE);
+    snprintf(b, sizeof b, "Indices : %d/%d  ·  Défis : %d/%d", nb_indices_decouverts(g), NB_INDICES_PARTIE, g->defis_strat_declenches, STRATEGY_MAX_ROUNDS); txt(F_UI_M, 19, b, 384, 422, C_TEXTE_DOUX);
     snprintf(b, sizeof b, "+%d fragments d’habilitation", ui.xp_partie);
-    txt(F_UI, 22, b, 384, 450, C_NEON);
+    txt(F_UI, 21, b, 384, 456, C_NEON);
 
     /* verdict sur l'IA : un enseignement sur la confiance */
     Rectangle ia = { 770, 238, 400, 270 };
@@ -346,7 +350,7 @@ void ecran_resultat(void)
 
     if (bouton((Rectangle){330, 566, 200, 52}, "Rejouer", 1)) { ui.diff = (int)g->difficulte; aller(E_DIFFICULTE); }
     if (bouton((Rectangle){550, 566, 220, 52}, "Menu Principal", 1)) { ui.partie_active = 0; remove(FICHIER_PARTIE); aller(E_MENU); }
-    if (bouton_s((Rectangle){790, 566, 220, 52}, "Défis & Labo", 1, STYLE_NEON)) aller(E_LABO);
+    if (bouton_s((Rectangle){790, 566, 220, 52}, "IA Stratégique", 1, STYLE_NEON)) aller(E_STRATEGIE);
 }
 
 /* ====================================================================
@@ -400,11 +404,11 @@ static void dispatch(void)
     case E_DEFIS: ecran_defis(); break;
     case E_QUIZ: ecran_quiz(); break;
     case E_SCENARIOS: ecran_scenarios(); break;
-    case E_LABO: ecran_labo(); break;
-    case E_LABO_DETAIL: ecran_labo_detail(); break;
+    case E_STRATEGIE: ecran_strategie(); break;
+    case E_DEFI_STRAT: ecran_defi_strat(); break;
     default: ecran_menu(); break;
     }
-    if ((est_ecran_jeu(ui.ecran) || ui.ecran == E_INTERRO || ui.ecran == E_MNEMO) && ui_partie_en_cours()) barre_navigation();
+    if ((est_ecran_jeu(ui.ecran) || ui.ecran == E_INTERRO || ui.ecran == E_MNEMO || ui.ecran == E_STRATEGIE) && ui_partie_en_cours()) barre_navigation();
     if (ui.ecran != E_MENU && ui.ecran != E_RESULTAT) badge_habilitation(1076, 18);
 }
 
@@ -413,9 +417,9 @@ static void touche_retour(void)
     switch (ui.ecran) {
     case E_MENU: break;
     case E_INTERRO: aller(E_SUSPECTS); break;
-    case E_LABO_DETAIL: aller(E_LABO); break;
+    case E_DEFI_STRAT: break; /* un défi stratégique actif doit être résolu */
     case E_QUIZ: case E_SCENARIOS: aller(E_DEFIS); break;
-    case E_CARTE: case E_INDICES: case E_SUSPECTS: case E_ANALYSE: case E_ACCUSATION:
+    case E_CARTE: case E_INDICES: case E_SUSPECTS: case E_ANALYSE: case E_ACCUSATION: case E_STRATEGIE:
         ui.pause = 1; break;
     case E_MNEMO: if (ui_partie_en_cours()) ui.pause = 1; else aller(E_MENU); break;
     case E_DIFFICULTE: case E_INSTRUCTIONS: aller(E_MENU); break;
@@ -491,13 +495,8 @@ void interface_qa(const char *dir, RenderTexture2D c)
     ui.ecran = E_DEFIS; qa_rendre(c, 5); qa_photo(c, dir, "23_defis");
     ui.ecran = E_QUIZ; qa_rendre(c, 5); qa_photo(c, dir, "24_quiz");
     ui.ecran = E_SCENARIOS; qa_rendre(c, 5); qa_photo(c, dir, "25_scenarios");
-    ui.ecran = E_LABO; qa_rendre(c, 5); qa_photo(c, dir, "26_labo_hub");
-    for (int l = 0; l < NB_LABS; l++) {
-        ui.ecran = E_LABO_DETAIL; ui.labo = l; qa_rendre(c, 3); labo_qa_demarrer(l);
-        qa_rendre(c, l == LAB_RESEAU ? 160 : (l == LAB_RL ? 120 : 30));
-        snprintf(tmp, sizeof tmp, "3%d_labo_%d", l, l);
-        qa_photo(c, dir, tmp);
-    }
+    ui.ecran = E_STRATEGIE; ui.strat_tab = 0; qa_rendre(c, 5); qa_photo(c, dir, "26_strategie_minimax");
+    ui.strat_tab = 1; qa_rendre(c, 5); qa_photo(c, dir, "27_strategie_arbre");
     ui.ecran = E_MENU; ui.pause = 1; qa_rendre(c, 5); qa_photo(c, dir, "40_pause");
 }
 
@@ -526,8 +525,19 @@ int interface_lancer(void)
         theme_frame(GetFrameTime());
         ambiance_maj();
         if (IsKeyPressed(KEY_F11)) ToggleBorderlessWindowed();
-        if (IsKeyPressed(KEY_M) && !(ui.ecran == E_MNEMO || ui.ecran == E_LABO_DETAIL)) { ui.profil.son = !ui.profil.son; son_actif(ui.profil.son); ui_sauver(); }
+        if (IsKeyPressed(KEY_M) && !(ui.ecran == E_MNEMO || ui.ecran == E_DEFI_STRAT)) { ui.profil.son = !ui.profil.son; son_actif(ui.profil.son); ui_sauver(); }
         if (IsKeyPressed(KEY_ESCAPE)) { if (ui.pause) ui.pause = 0; else touche_retour(); }
+
+        /* chronomètre compétitif continu : en pause uniquement si ui.pause */
+        if (ui_partie_en_cours() && ui.ecran != E_MENU && ui.ecran != E_RESULTAT) {
+            if (game_tick_timer(&ui.jeu, dt_frame(), ui.pause)) {
+                investigation_analyser(&ui.jeu, &ui.an);
+                ui.ia_top = ui.an.rang[0];
+                ui.xp_partie = profil_fin_partie(&ui.profil, (int)ui.jeu.difficulte, 0, ui.jeu.coupable_id);
+                remove(FICHIER_PARTIE);
+                aller(E_RESULTAT);
+            }
+        }
 
         /* transition : fondu au noir, changement d'écran, fondu retour */
         if (g_cible >= 0) {
