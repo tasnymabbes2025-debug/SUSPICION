@@ -501,23 +501,23 @@ static void t21(void)
     CHECK(g1 > g2);                                           /* 1re victoire mieux payée */
     CHECK(p.parties_jouees == 2 && p.parties_gagnees == 2 && (p.fins_vues & (1u << 3)));
 
-    CHECK(profil_sauver(&p, "/tmp/suspicion_test_profil.txt") == 1);
-    CHECK(profil_charger(&q, "/tmp/suspicion_test_profil.txt") == 1);
+    CHECK(profil_sauver(&p, "suspicion_test_profil.txt") == 1);
+    CHECK(profil_charger(&q, "suspicion_test_profil.txt") == 1);
     CHECK(q.xp == p.xp && q.defis == p.defis && q.docs_lus == p.docs_lus && q.chiffres == p.chiffres);
     CHECK(q.quiz_best[1] == 6 && q.scen_pts[2] == 2 && q.fins_vues == p.fins_vues && q.son == p.son);
-    CHECK(profil_charger(&q, "/tmp/inexistant_suspicion.txt") == 0 && q.xp == 0);
+    CHECK(profil_charger(&q, "inexistant_suspicion.txt") == 0 && q.xp == 0);
 
     Game g, h;
     init_game(&g, MEDIUM, 77);
     char rep[512];
     interroger(&g, 1, Q_LIEU, rep, sizeof rep);
-    CHECK(partie_sauver(&g, "/tmp/suspicion_test_partie.sav") == 1);
-    CHECK(partie_charger(&h, "/tmp/suspicion_test_partie.sav") == 1);
+    CHECK(partie_sauver(&g, "suspicion_test_partie.sav") == 1);
+    CHECK(partie_charger(&h, "suspicion_test_partie.sav") == 1);
     CHECK(h.coupable_id == g.coupable_id && h.questions_restantes == g.questions_restantes);
     CHECK(strcmp(h.indices[0].description, g.indices[0].description) == 0);
-    FILE *f = fopen("/tmp/suspicion_test_partie.sav", "wb");
+    FILE *f = fopen("suspicion_test_partie.sav", "wb");
     fputs("corrompu", f); fclose(f);
-    CHECK(partie_charger(&h, "/tmp/suspicion_test_partie.sav") == 0);   /* fichier corrompu refusé */
+    CHECK(partie_charger(&h, "suspicion_test_partie.sav") == 0);   /* fichier corrompu refusé */
 }
 
 /* ================= T22 : univers (lore) : cohérence des données ================= */
