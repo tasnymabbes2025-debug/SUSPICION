@@ -10,6 +10,14 @@ Le jeu est écrit **entièrement en C (C11)** avec Raylib pour l'interface graph
 - **Chapitre IV — Systèmes experts** : base de faits, 8 règles **SI/ALORS**, moteur d'inférence en **chaînage avant** et **chaînage arrière** (`code/ai/ai.c` et `code/investigation/investigation.c`), strictement séparé de Minimax.
 
 
+## Aperçu
+
+| | | |
+|---|---|---|
+| ![menu](docs/apercu/01_menu.jpg) | ![explorer](docs/apercu/13_explorer.jpg) | ![carte](docs/apercu/02_carte.jpg) |
+| ![interrogatoire](docs/apercu/03_interrogatoire.jpg) | ![analyse](docs/apercu/04_analyse_ia_explicable.jpg) | ![archives](docs/apercu/05_archives_dechiffrement.jpg) |
+| ![mnemosyne](docs/apercu/06_mnemosyne.jpg) | ![codex](docs/apercu/07_codex.jpg) | ![resultat](docs/apercu/12_resultat.jpg) |
+
 ## Navigation et écrans principaux
 
 ### Menu principal
@@ -116,7 +124,7 @@ SUSPICION/
 │   └── assets/fonts/           # Polices OFL et licences (LICENCES.txt, OFL-*.txt, *.ttf)
 └── docs/
     ├── AI_REDESIGN.md          # Conception académique détaillée
-    └── apercu/                 # Captures d'écran de l'application (8 fichiers .jpg)
+    └── apercu/                 # Captures d'écran de l'application (9 fichiers .jpg)
 ```
 
 | Module | Rôle |
