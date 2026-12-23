@@ -146,7 +146,7 @@ void ecran_menu(void)
 
     titre_logo(900, 38);
     txt_c(F_LECTURE, 29, "Un meurtre… cinq suspects… une seule vérité.", 900, 182, C_TEXTE);
-    txt_c(F_HUD, 13, "ENQUÊTE  ·  INTELLIGENCE ARTIFICIELLE  ·  SECRETS", 900, 220, Fade(C_NEON, 0.85f));
+    txt_c(F_HUD, 14, "ENQUÊTE  |  INTELLIGENCE ARTIFICIELLE  |  SECRETS", 900, 220, Fade(C_NEON, 0.85f));
 
     /* Actions principales (3 options maximum : Continuer est conditionnel) */
     int peut_continuer = ui_partie_en_cours() || FileExists(FICHIER_PARTIE);

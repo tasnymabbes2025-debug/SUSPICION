@@ -22,7 +22,7 @@ static void icone_explorer(int idx, float cx, float cy, Color c)
         break;
     case 1: /* Instructions */
         DrawCircleLines((int)cx, (int)cy, 20.0f, c);
-        txt_c(F_TITRE, 26, "i", cx, cy - 15, c);
+        txt_c(F_TITRE, 24, "i", cx, cy - 12, c);
         break;
     case 2: /* Codex de l'IA */
         DrawRectangleLinesEx((Rectangle){cx - 20, cy - 17, 19, 34}, 2, c);
@@ -145,15 +145,15 @@ void ecran_explorer(void)
 
         icone_explorer(i, r.x + 48.0f, r.y + 62.0f, c->accent);
         {
-            int taille_titre = 23;
+            int taille_titre = 24;
             float max_w = r.width - 108.0f;
-            while (txt_w(F_TITRE, taille_titre, c->titre) > max_w && taille_titre > 15) {
-                taille_titre--;
+            while (txt_w(F_TITRE, taille_titre, c->titre) > max_w && taille_titre > 16) {
+                taille_titre -= 2;
             }
             txt(F_TITRE, taille_titre, c->titre, r.x + 88.0f, r.y + 46.0f, C_TEXTE);
         }
         separateur(r.x + 26.0f, r.y + 92.0f, r.width - 52.0f, Fade(c->accent, 0.55f));
-        para(F_UI_M, 19, c->desc, r.x + 26.0f, r.y + 104.0f, r.width - 52.0f, C_TEXTE_DOUX, 1.25f, -1);
+        para(F_UI_M, 20, c->desc, r.x + 26.0f, r.y + 104.0f, r.width - 52.0f, C_TEXTE_DOUX, 1.24f, -1);
 
         Rectangle btn = { r.x + 26.0f, r.y + r.height - 54.0f, r.width - 52.0f, 38.0f };
         int clic_btn = bouton_s(btn, c->action, 1, c->style);
