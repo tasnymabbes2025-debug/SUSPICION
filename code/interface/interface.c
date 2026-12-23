@@ -148,32 +148,41 @@ void ecran_menu(void)
     txt_c(F_LECTURE, 29, "Un meurtre… cinq suspects… une seule vérité.", 900, 182, C_TEXTE);
     txt_c(F_HUD, 13, "ENQUÊTE  ·  INTELLIGENCE ARTIFICIELLE  ·  SECRETS", 900, 220, Fade(C_NEON, 0.85f));
 
-    /* colonne Enquête */
-    float cx1 = 660, cx2 = 960, w = 280, y0 = 292;
-    txt_c(F_TITRE, 18, "ENQUÊTE", cx1 + w / 2, y0 - 6, C_OR);
-    txt_c(F_TITRE, 18, "INTELLIGENCE ARTIFICIELLE", cx2 + w / 2, y0 - 6, C_NEON);
-    DrawLineEx((Vector2){cx1, y0 + 20}, (Vector2){cx1 + w, y0 + 20}, 1, Fade(C_OR, 0.5f));
-    DrawLineEx((Vector2){cx2, y0 + 20}, (Vector2){cx2 + w, y0 + 20}, 1, Fade(C_NEON, 0.5f));
+    /* Actions principales (3 options maximum : Continuer est conditionnel) */
     int peut_continuer = ui_partie_en_cours() || FileExists(FICHIER_PARTIE);
-    if (bouton((Rectangle){cx1, y0 + 36, w, 54}, "Nouvelle Partie", 1)) { ui.diff = MEDIUM; aller(E_DIFFICULTE); }
-    if (bouton((Rectangle){cx1, y0 + 100, w, 54}, "Continuer", peut_continuer)) {
-        if (!ui_partie_en_cours()) {
-            if (partie_charger(&ui.jeu, FICHIER_PARTIE)) { ui.partie_active = 1; ui.an_stamp = -1; ui.piece_ouverte = -1; }
-            else toast("Aucune partie sauvegardée.", C_ROUGE);
-        }
-        if (ui_partie_en_cours()) aller(E_CARTE);
+    float bx = 720, bw = 360, bh = 64, gap = 18;
+    float y0 = peut_continuer ? 296.0f : 334.0f;
+    float y = y0;
+
+    if (bouton_s((Rectangle){bx, y, bw, bh}, "Nouvelle Enquête", 1, STYLE_OR)) {
+        ui.diff = MEDIUM;
+        aller(E_DIFFICULTE);
     }
-    if (bouton((Rectangle){cx1, y0 + 164, w, 54}, "Dossier Montclair", 1)) { ui.page = 0; ui.page_t = 0; ui.depuis_menu = 1; aller(E_HISTOIRE); }
-    if (bouton((Rectangle){cx1, y0 + 228, w, 54}, "Instructions", 1)) aller(E_INSTRUCTIONS);
+    y += bh + gap;
 
-    if (bouton_s((Rectangle){cx2, y0 + 36, w, 54}, "IA Stratégique", 1, STYLE_NEON)) aller(E_STRATEGIE);
-    if (bouton_s((Rectangle){cx2, y0 + 100, w, 54}, "Codex de l’IA", 1, STYLE_NEON)) aller(E_CODEX);
-    if (bouton_s((Rectangle){cx2, y0 + 164, w, 54}, "Défis, Quiz & Scénarios", 1, STYLE_NEON)) aller(E_DEFIS);
-    if (bouton_s((Rectangle){cx2, y0 + 228, w, 54}, "Archives & Mnémosyne", 1, STYLE_NEON)) { ui.arch_tab = 0; aller(E_ARCHIVES); }
+    if (peut_continuer) {
+        if (bouton_s((Rectangle){bx, y, bw, bh}, "Continuer", 1, STYLE_OR)) {
+            if (!ui_partie_en_cours()) {
+                if (partie_charger(&ui.jeu, FICHIER_PARTIE)) {
+                    ui.partie_active = 1;
+                    ui.an_stamp = -1;
+                    ui.piece_ouverte = -1;
+                } else {
+                    toast("Aucune partie sauvegardée.", C_ROUGE);
+                }
+            }
+            if (ui_partie_en_cours()) aller(E_CARTE);
+        }
+        y += bh + gap;
+    }
 
-    if (bouton_s((Rectangle){cx2 + 150, 650, 130, 44}, "Quitter", 1, STYLE_DANGER)) ui.quitter = 1;
+    if (bouton_s((Rectangle){bx, y, bw, bh}, "Explorer", 1, STYLE_NEON)) {
+        aller(E_EXPLORER);
+    }
+
+    if (bouton_s((Rectangle){1110, 650, 130, 44}, "Quitter", 1, STYLE_DANGER)) ui.quitter = 1;
     int son = ui.profil.son;
-    if (interrupteur((Rectangle){cx1, 660, 160, 26}, "Son", &son)) { ui.profil.son = son; son_actif(son); ui_sauver(); }
+    if (interrupteur((Rectangle){720, 660, 160, 26}, "Son", &son)) { ui.profil.son = son; son_actif(son); ui_sauver(); }
     badge_habilitation(24, 660);
     txt_d(F_UI_M, 15, "F11 : plein écran", 1256, 704, C_GRIS);
 }
@@ -406,6 +415,7 @@ static void dispatch(void)
     case E_SCENARIOS: ecran_scenarios(); break;
     case E_STRATEGIE: ecran_strategie(); break;
     case E_DEFI_STRAT: ecran_defi_strat(); break;
+    case E_EXPLORER: ecran_explorer(); break;
     default: ecran_menu(); break;
     }
     if ((est_ecran_jeu(ui.ecran) || ui.ecran == E_INTERRO || ui.ecran == E_MNEMO || ui.ecran == E_STRATEGIE) && ui_partie_en_cours()) barre_navigation();
@@ -422,7 +432,7 @@ static void touche_retour(void)
     case E_CARTE: case E_INDICES: case E_SUSPECTS: case E_ANALYSE: case E_ACCUSATION: case E_STRATEGIE:
         ui.pause = 1; break;
     case E_MNEMO: if (ui_partie_en_cours()) ui.pause = 1; else aller(E_MENU); break;
-    case E_DIFFICULTE: case E_INSTRUCTIONS: aller(E_MENU); break;
+    case E_DIFFICULTE: case E_INSTRUCTIONS: case E_EXPLORER: aller(E_MENU); break;
     case E_HISTOIRE: aller(ui.depuis_menu ? E_MENU : E_CARTE); break;
     default: aller(E_MENU); break;
     }

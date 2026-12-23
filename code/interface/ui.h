@@ -21,7 +21,7 @@ typedef enum {
     E_MENU = 0, E_INSTRUCTIONS, E_HISTOIRE, E_DIFFICULTE,
     E_CARTE, E_INDICES, E_SUSPECTS, E_INTERRO, E_ANALYSE, E_ACCUSATION, E_RESULTAT,
     E_ARCHIVES, E_MNEMO, E_CODEX, E_DEFIS, E_QUIZ, E_SCENARIOS,
-    E_STRATEGIE, E_DEFI_STRAT,
+    E_STRATEGIE, E_DEFI_STRAT, E_EXPLORER,
     NB_ECRANS
 } Ecran;
 
@@ -94,6 +94,7 @@ void ecran_quiz(void);
 void ecran_scenarios(void);
 void ecran_strategie(void);
 void ecran_defi_strat(void);
+void ecran_explorer(void);
 
 /* utilitaires d'affichage partagés */
 void interro_reset(void);
