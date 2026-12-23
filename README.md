@@ -9,15 +9,6 @@ Le jeu est écrit **entièrement en C (C11)** avec Raylib pour l'interface graph
 - **Chapitre III — Résolution des problèmes** : recherche adversariale **Minimax** et **élagage Alpha-Beta** (profondeur 6 par défaut), intégrés directement au cycle de la partie.
 - **Chapitre IV — Systèmes experts** : base de faits, 8 règles **SI/ALORS**, moteur d'inférence en **chaînage avant** et **chaînage arrière** (`code/ai/ai.c` et `code/investigation/investigation.c`), strictement séparé de Minimax.
 
-## Aperçu
-
-| | | |
-|---|---|---|
-| ![menu](docs/apercu/01_menu.jpg) | ![carte](docs/apercu/02_carte.jpg) | ![interrogatoire](docs/apercu/03_interrogatoire.jpg) |
-| ![analyse](docs/apercu/04_analyse_ia_explicable.jpg) | ![archives](docs/apercu/05_archives_dechiffrement.jpg) | ![mnemosyne](docs/apercu/06_mnemosyne.jpg) |
-| ![codex](docs/apercu/07_codex.jpg) | ![resultat](docs/apercu/12_resultat.jpg) | |
-
-> **Note :** la capture `docs/apercu/01_menu.jpg` correspond à une version antérieure du menu principal (ancien menu à huit boutons avec « Laboratoire IA » et bouton « Continuer » désactivé). Elle est conservée temporairement et devra être remplacée après une nouvelle capture de l'interface graphique simplifiée et de l'écran **Explorer**.
 
 ## Navigation et écrans principaux
 
