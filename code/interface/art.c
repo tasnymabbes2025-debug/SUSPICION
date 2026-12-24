@@ -125,7 +125,7 @@ void art_portrait(Rectangle r, int s, float stress, int sel)
    ==================================================================== */
 void art_manoir(float x, float y, float k, float t)
 {
-    Color mur = {16, 16, 26, 255}, toit = {10, 10, 18, 255};
+    Color mur = {30, 27, 38, 255}, toit = {21, 19, 28, 255};
     /* corps central */
     DrawRectangle((int)(x + 120 * k), (int)(y + 70 * k), (int)(240 * k), (int)(190 * k), mur);
     tri((Vector2){x + 100 * k, y + 72 * k}, (Vector2){x + 240 * k, y - 10 * k}, (Vector2){x + 380 * k, y + 72 * k}, toit);
