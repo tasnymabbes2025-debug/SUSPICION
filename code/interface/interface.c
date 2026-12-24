@@ -119,39 +119,27 @@ void barre_navigation(void)
    ==================================================================== */
 static void titre_logo(float cx, float y)
 {
-    float t = temps();
-    lueur(cx, y + 70, 330, C_OR, 0.18f + 0.05f * sinf(t * 1.3f));
-    txt_c(F_LOGO, 104, "SUSPICION", cx + 3, y + 5, (Color){0, 0, 0, 200});
-    txt_c(F_LOGO, 104, "SUSPICION", cx, y, C_OR_CLAIR);
-    /* reflet doré : bandeau plus sombre dans la moitié basse */
-    BeginScissorMode((int)(cx - 330), (int)(y + 66), 660, 70);
-    txt_c(F_LOGO, 104, "SUSPICION", cx, y, C_OR);
-    EndScissorMode();
-    separateur(cx - 250, y + 124, 500, C_OR);
+    lueur(cx, y + 50, 280, C_OR, 0.16f + 0.04f * sinf(temps() * 1.3f));
+    txt_c(F_LOGO, 72, "SUSPICION", cx + 3, y + 5, (Color){0, 0, 0, 220});
+    txt_c(F_LOGO, 72, "SUSPICION", cx, y, C_OR_CLAIR);
+    separateur(cx - 190, y + 90, 380, C_OR);
 }
 
 void ecran_menu(void)
 {
-    float t = temps();
     fond_ecran(FOND_MANOIR);
-    /* lune */
-    lueur(200, 120, 260, (Color){170, 180, 255, 255}, 0.28f);
-    DrawCircle(200, 120, 52, (Color){232, 232, 218, 255});
-    DrawCircle(184, 108, 12, (Color){210, 210, 196, 255});
-    DrawCircle(218, 134, 8, (Color){212, 212, 198, 255});
-    art_manoir(170, 285, 1.0f, t);
-    art_detective(130, 330, 0.9f);
-    /* brume */
-    lueur(300, 700, 420, (Color){90, 80, 140, 255}, 0.07f);
+    /* manoir à gauche, colonne du menu à droite (comme la version React) */
+    art_manoir(70, 250, 1.35f, temps());
+    lueur(300, 700, 420, C_VIOLET_VIF, 0.06f);
 
-    titre_logo(900, 38);
-    txt_c(F_LECTURE, 29, "Un meurtre… cinq suspects… une seule vérité.", 900, 182, C_TEXTE);
-    txt_c(F_HUD, 14, "ENQUÊTE  |  INTELLIGENCE ARTIFICIELLE  |  SECRETS", 900, 220, Fade(C_NEON, 0.85f));
+    txt_c(F_TITRE, 14, "MANOIR MONTCLAIR  ·  1965 — 2025", 930, 36, C_OR);
+    titre_logo(930, 62);
+    txt_c(F_LECTURE, 24, "Un meurtre… cinq suspects… une IA adversaire.", 930, 170, C_TEXTE);
+    txt_c(F_HUD, 14, "DÉTECTIVE  VS  MNÉMOSYNE", 930, 208, C_NEON2);
 
-    /* Actions principales (3 options maximum : Continuer est conditionnel) */
     int peut_continuer = ui_partie_en_cours() || FileExists(FICHIER_PARTIE);
-    float bx = 720, bw = 360, bh = 64, gap = 18;
-    float y0 = peut_continuer ? 296.0f : 334.0f;
+    float bx = 750, bw = 360, bh = 56, gap = 14;
+    float y0 = peut_continuer ? 250.0f : 285.0f;
     float y = y0;
 
     if (bouton_s((Rectangle){bx, y, bw, bh}, "Nouvelle Enquête", 1, STYLE_OR)) {
@@ -176,13 +164,20 @@ void ecran_menu(void)
         y += bh + gap;
     }
 
+    if (bouton_s((Rectangle){bx, y, bw, bh}, "Histoire", 1, STYLE_OR)) {
+        ui.page = 0; ui.page_t = 0; ui.depuis_menu = 1;
+        aller(E_HISTOIRE);
+    }
+    y += bh + gap;
+
     if (bouton_s((Rectangle){bx, y, bw, bh}, "Explorer", 1, STYLE_NEON)) {
         aller(E_EXPLORER);
     }
+    y += bh + gap;
 
-    if (bouton_s((Rectangle){1110, 650, 130, 44}, "Quitter", 1, STYLE_DANGER)) ui.quitter = 1;
+    if (bouton_s((Rectangle){bx, y, bw, 48}, "Quitter", 1, STYLE_DANGER)) ui.quitter = 1;
     int son = ui.profil.son;
-    if (interrupteur((Rectangle){720, 660, 160, 26}, "Son", &son)) { ui.profil.son = son; son_actif(son); ui_sauver(); }
+    if (interrupteur((Rectangle){850, 668, 160, 26}, "Son", &son)) { ui.profil.son = son; son_actif(son); ui_sauver(); }
     badge_habilitation(24, 660);
     txt_d(F_UI_M, 15, "F11 : plein écran", 1256, 704, C_GRIS);
 }
