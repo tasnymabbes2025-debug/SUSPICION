@@ -15,3 +15,10 @@ release
 # Sauvegardes du joueur
 suspicion_profil.txt
 suspicion_partie.sav
+
+# Artefacts de tests
+suspicion_test_profil.txt
+suspicion_test_partie.sav
+suspicion_test_*.txt
+suspicion_test_*.sav
+*.sav.tmp

@@ -137,7 +137,13 @@ static void menu_explorer(Game *g)
         if (auto_n > 0) {
             printf("%d indice(s) ajoute(s) a l'inventaire (+%d pts).\n",
                    auto_n, auto_n * SCORE_CLUE_DISCOVERED);
-            gerer_defi_strategique(g);
+            while (game_should_trigger_trap(g)) {
+                int before = g->defis_strat_declenches;
+                gerer_defi_strategique(g);
+                if (g->defis_strat_declenches <= before ||
+                    g->strategy.pending_trap >= 0)
+                    break;
+            }
         } else {
             printf("Rien de nouveau ici.\n");
         }

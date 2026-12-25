@@ -3,7 +3,9 @@
    gcc -Wall -Wextra -std=c11 tests.c game.c evidence.c interrogation.c ai.c investigation.c -o tests
    Les tests ne dependent pas d'un resultat precis de rand() (portables). */
 
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include "text_utils.h"
@@ -26,6 +28,41 @@ static int total  = 0;
     printf("    ECHEC ligne %d : %s\n", __LINE__, #cond); } } while (0)
 
 static void titre(const char *t) { printf("[%s]\n", t); }
+
+/* Chemins temporaires nettoyes automatiquement meme en cas d'arret anticipe. */
+static char g_tmp_profil[512];
+static char g_tmp_partie[512];
+static char g_tmp_partie_tmp[520];
+static char g_tmp_missing[512];
+
+static void cleanup_test_files(void)
+{
+    if (g_tmp_profil[0])     remove(g_tmp_profil);
+    if (g_tmp_partie[0])     remove(g_tmp_partie);
+    if (g_tmp_partie_tmp[0]) remove(g_tmp_partie_tmp);
+}
+
+static void init_temp_paths(void)
+{
+    const char *dir = getenv("TMPDIR");
+    if (!dir || !dir[0]) dir = getenv("TEMP");
+    if (!dir || !dir[0]) dir = getenv("TMP");
+    if (!dir || !dir[0]) {
+#ifdef _WIN32
+        dir = ".";
+#else
+        dir = "/tmp";
+#endif
+    }
+    snprintf(g_tmp_profil, sizeof g_tmp_profil, "%s/suspicion_test_profil_%lu.txt",
+             dir, (unsigned long)0x5355u);
+    snprintf(g_tmp_partie, sizeof g_tmp_partie, "%s/suspicion_test_partie_%lu.sav",
+             dir, (unsigned long)0x5355u);
+    snprintf(g_tmp_partie_tmp, sizeof g_tmp_partie_tmp, "%s.tmp", g_tmp_partie);
+    snprintf(g_tmp_missing, sizeof g_tmp_missing, "%s/inexistant_suspicion_%lu.txt",
+             dir, (unsigned long)0x5355u);
+    atexit(cleanup_test_files);
+}
 
 /* ---------- utilitaires ---------- */
 static void tout_decouvrir(Game *g)
@@ -89,10 +126,16 @@ static void t02(void)
                 if (e->type == INDICE_INCRIMINANT) {
                     nb_incr++;
                     CHECK(e->suspect_associe == g.coupable_id);
+                    CHECK(e->lieu_atteste == BIBLIOTHEQUE);
                 } else {
                     CHECK(e->suspect_associe != g.coupable_id);
                 }
-                if (e->type == INDICE_INNOCENTANT) nb_innoc++;
+                if (e->type == INDICE_INNOCENTANT) {
+                    nb_innoc++;
+                    CHECK(e->lieu_atteste == g.lieu_reel[e->suspect_associe]);
+                } else if (e->type == INDICE_NEUTRE) {
+                    CHECK(e->lieu_atteste == AUCUN);
+                }
             }
             CHECK(cats == 0xFF);                       /* 1 indice de chaque categorie */
             CHECK(nb_innoc >= 1);                      /* au moins une preuve d'innocence */
@@ -501,23 +544,24 @@ static void t21(void)
     CHECK(g1 > g2);                                           /* 1re victoire mieux payée */
     CHECK(p.parties_jouees == 2 && p.parties_gagnees == 2 && (p.fins_vues & (1u << 3)));
 
-    CHECK(profil_sauver(&p, "suspicion_test_profil.txt") == 1);
-    CHECK(profil_charger(&q, "suspicion_test_profil.txt") == 1);
+    CHECK(profil_sauver(&p, g_tmp_profil) == 1);
+    CHECK(profil_charger(&q, g_tmp_profil) == 1);
     CHECK(q.xp == p.xp && q.defis == p.defis && q.docs_lus == p.docs_lus && q.chiffres == p.chiffres);
     CHECK(q.quiz_best[1] == 6 && q.scen_pts[2] == 2 && q.fins_vues == p.fins_vues && q.son == p.son);
-    CHECK(profil_charger(&q, "inexistant_suspicion.txt") == 0 && q.xp == 0);
+    CHECK(profil_charger(&q, g_tmp_missing) == 0 && q.xp == 0);
 
     Game g, h;
     init_game(&g, MEDIUM, 77);
     char rep[512];
     interroger(&g, 1, Q_LIEU, rep, sizeof rep);
-    CHECK(partie_sauver(&g, "suspicion_test_partie.sav") == 1);
-    CHECK(partie_charger(&h, "suspicion_test_partie.sav") == 1);
+    CHECK(partie_sauver(&g, g_tmp_partie) == 1);
+    CHECK(partie_charger(&h, g_tmp_partie) == 1);
     CHECK(h.coupable_id == g.coupable_id && h.questions_restantes == g.questions_restantes);
     CHECK(strcmp(h.indices[0].description, g.indices[0].description) == 0);
-    FILE *f = fopen("suspicion_test_partie.sav", "wb");
+    FILE *f = fopen(g_tmp_partie, "wb");
     fputs("corrompu", f); fclose(f);
-    CHECK(partie_charger(&h, "suspicion_test_partie.sav") == 0);   /* fichier corrompu refusé */
+    CHECK(partie_charger(&h, g_tmp_partie) == 0);   /* fichier corrompu refusé */
+    cleanup_test_files();
 }
 
 /* ================= T22 : univers (lore) : cohérence des données ================= */
@@ -629,12 +673,184 @@ static void t23(void)
     CHECK(mnemo_nb_intentions() >= 30);
 }
 
+/* ================= T24 : regression R5 (aucune fuite de verite cachee) ================= */
+static void t24_expert_r5_public_evidence(void)
+{
+    titre("T24 Regression R5 : systeme expert independant de lieu_reel cache");
+    Game g1, g2;
+    Analyse a1, a2;
+    char rep[512];
+
+    init_game(&g1, MEDIUM, 31);
+    int c = g1.coupable_id;
+    int innoc = trouver_indice_type(&g1, INDICE_INNOCENTANT);
+    CHECK(innoc >= 0);
+    int s_innoc = g1.indices[innoc].suspect_associe;
+
+    /* Memoriser des alibis publics qui contredisent les indices decouverts */
+    CHECK(interroger(&g1, c, Q_LIEU, rep, sizeof rep) == 0);
+    g1.alibi_declare[s_innoc] = (g1.indices[innoc].lieu_atteste % 4) + 1;
+    tout_decouvrir(&g1);
+
+    /* Copier l'etat public exact, puis modifier UNIQUEMENT la verite cachee lieu_reel[] */
+    g2 = g1;
+    for (int s = 0; s < NB_SUSPECTS; s++)
+        g2.lieu_reel[s] = (g1.lieu_reel[s] + 2) % NB_PIECES;
+
+    /* Sanity check: on a bien change lieu_reel sans toucher aux indices publics */
+    CHECK(g2.lieu_reel[s_innoc] != g1.lieu_reel[s_innoc]);
+    CHECK(g2.indices[innoc].lieu_atteste == g1.indices[innoc].lieu_atteste);
+
+    investigation_analyser(&g1, &a1);
+    investigation_analyser(&g2, &a2);
+
+    /* Le resultat du systeme expert (faits, contradictions, scores, classement) doit etre identique */
+    CHECK(g1.base.nb == g2.base.nb);
+    CHECK(memcmp(&g1.base, &g2.base, sizeof(BaseFaits)) == 0);
+    CHECK(a1.nb_contradictions == a2.nb_contradictions);
+    CHECK(memcmp(a1.scores, a2.scores, sizeof a1.scores) == 0);
+    CHECK(memcmp(a1.rang, a2.rang, sizeof a1.rang) == 0);
+    CHECK(ai_fait_existe(&g1.base, FAIT_FAUX_ALIBI, c, ARG_QUELCONQUE));
+    CHECK(ai_fait_existe(&g2.base, FAIT_FAUX_ALIBI, c, ARG_QUELCONQUE));
+    CHECK(ai_fait_existe(&g1.base, FAIT_FAUX_ALIBI, s_innoc, innoc));
+    CHECK(ai_fait_existe(&g2.base, FAIT_FAUX_ALIBI, s_innoc, innoc));
+}
+
+/* ================= T25 : robustesse du format de sauvegarde versionne ================= */
+static uint32_t test_fnv1a_32(const void *data, size_t len)
+{
+    const unsigned char *p = (const unsigned char *)data;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++) {
+        h ^= (uint32_t)p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static int ecrire_save_brute(const char *path, uint32_t magie, uint32_t version,
+                             uint32_t taille, uint32_t somme, const Game *payload, int extra_byte)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return 0;
+    int ok = fwrite(&magie, sizeof magie, 1, f) == 1 &&
+             fwrite(&version, sizeof version, 1, f) == 1 &&
+             fwrite(&taille, sizeof taille, 1, f) == 1 &&
+             fwrite(&somme, sizeof somme, 1, f) == 1 &&
+             fwrite(payload, sizeof *payload, 1, f) == 1;
+    if (ok && extra_byte) {
+        unsigned char b = 0xAAu;
+        ok = fwrite(&b, 1, 1, f) == 1;
+    }
+    return fclose(f) == 0 && ok;
+}
+
+static void t25_save_robustness(void)
+{
+    titre("T25 Robustesse des sauvegardes (version, checksum, validation, non-ecrasement)");
+    Game g, loaded, sentinel;
+    char rep[512];
+    const uint32_t magic = 0x53555350u;
+    const uint32_t sz = (uint32_t)sizeof(Game);
+
+    init_game(&g, EASY, 88);
+    interroger(&g, 0, Q_LIEU, rep, sizeof rep);
+    g.clues_since_event = 1;
+    g.player_score = 35;
+    CHECK(partie_sauver(&g, g_tmp_partie) == 1);
+
+    /* Round-trip complet incluant lieu_atteste et clues_since_event */
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 1);
+    CHECK(loaded.clues_since_event == 1 && loaded.player_score == 35);
+    for (int i = 0; i < NB_INDICES_PARTIE; i++)
+        CHECK(loaded.indices[i].lieu_atteste == g.indices[i].lieu_atteste);
+
+    init_game(&sentinel, HARD, 12);
+    loaded = sentinel;
+
+    /* Version incompatible (v1 legacy et v99) */
+    uint32_t sum = test_fnv1a_32(&g, sizeof g);
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, 1u, sz, sum, &g, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+    CHECK(memcmp(&loaded, &sentinel, sizeof sentinel) == 0);
+
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, 99u, sz, sum, &g, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+    CHECK(memcmp(&loaded, &sentinel, sizeof sentinel) == 0);
+
+    /* Mauvais magic */
+    CHECK(ecrire_save_brute(g_tmp_partie, 0x12345678u, PARTIE_SAVE_VERSION, sz, sum, &g, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+
+    /* Mauvaise taille declaree */
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, PARTIE_SAVE_VERSION, sz - 4u, sum, &g, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+
+    /* Octet excedentaire en fin de fichier */
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, PARTIE_SAVE_VERSION, sz, sum, &g, 1));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+
+    /* Fichier tronque */
+    FILE *f = fopen(g_tmp_partie, "wb");
+    CHECK(f != NULL);
+    if (f) {
+        fwrite(&magic, sizeof magic, 1, f);
+        fclose(f);
+    }
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+
+    /* Corruption d'un bit dans la charge utile (checksum invalide) */
+    Game tampered = g;
+    tampered.player_score ^= 1;
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, PARTIE_SAVE_VERSION, sz, sum, &tampered, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+    CHECK(memcmp(&loaded, &sentinel, sizeof sentinel) == 0);
+
+    /* Checksum valide mais donnees semantiquement invalides */
+    Game bad = g;
+    bad.coupable_id = 99;
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, PARTIE_SAVE_VERSION, sz,
+                            test_fnv1a_32(&bad, sizeof bad), &bad, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+
+    bad = g;
+    bad.base.nb = MAX_FAITS + 1;
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, PARTIE_SAVE_VERSION, sz,
+                            test_fnv1a_32(&bad, sizeof bad), &bad, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+
+    bad = g;
+    bad.base.nb = 1;
+    bad.base.faits[0].type = FAIT_INDICE_DECOUVERT;
+    bad.base.faits[0].suspect = 0;
+    bad.base.faits[0].arg = 999;
+    bad.base.faits[0].origine = ORIGINE_OBSERVE;
+    CHECK(ecrire_save_brute(g_tmp_partie, magic, PARTIE_SAVE_VERSION, sz,
+                            test_fnv1a_32(&bad, sizeof bad), &bad, 0));
+    CHECK(partie_charger(&loaded, g_tmp_partie) == 0);
+
+    /* Version de profil non supportee */
+    f = fopen(g_tmp_profil, "w");
+    CHECK(f != NULL);
+    if (f) {
+        fputs("version=2\nxp=500\n", f);
+        fclose(f);
+    }
+    Profil p;
+    CHECK(profil_charger(&p, g_tmp_profil) == 0 && p.xp == 0);
+
+    cleanup_test_files();
+}
+
 int main(void)
 {
+    init_temp_paths();
     printf("=== TESTS SUSPICION - THE AI DETECTIVE ===\n\n");
     t01(); t02(); t03(); t04(); t05(); t05b(); t06();
     t07(); t08(); t09(); t10(); t11(); t12(); t13(); t14();
     t18(); t20(); t21(); t22(); t23();
+    t24_expert_r5_public_evidence();
+    t25_save_robustness();
     printf("\n%d verifications, %d echec(s).\n", total, echecs);
     printf(echecs == 0 ? "TOUS LES TESTS PASSENT.\n" : "CERTAINS TESTS ECHOUENT.\n");
     return echecs == 0 ? 0 : 1;

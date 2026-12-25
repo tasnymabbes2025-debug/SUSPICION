@@ -7,6 +7,7 @@
 enum {
     STRATEGY_INITIAL_SECONDS = 600,
     STRATEGY_MAX_ROUNDS = 3,
+    STRATEGY_CLUES_PER_TRAP = 2,
     STRATEGY_MAX_ACTIONS = 4,
 
     /* Centralized competitive scoring rules (shared by game logic & Minimax) */

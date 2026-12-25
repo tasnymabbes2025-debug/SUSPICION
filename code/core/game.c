@@ -135,13 +135,17 @@ static void construire_pool(const Game *g, Evidence pool[TAILLE_POOL])
             e->piece     = (Piece)((k + 2 * v + g->scenario) % NB_PIECES);
             e->decouvert = 0;
             e->prerequis = AUCUN;
+            e->lieu_atteste = AUCUN;
             if (v == 0) {
                 e->type = INDICE_INCRIMINANT;
                 e->suspect_associe = c;
+                e->lieu_atteste = BIBLIOTHEQUE;
                 snprintf(e->description, MAX_TEXTE, DESC_VRAI[k], NOMS[c]);
             } else {
                 e->type = (k % 2 == 0) ? INDICE_INNOCENTANT : INDICE_NEUTRE;
                 e->suspect_associe = autre;
+                if (e->type == INDICE_INNOCENTANT)
+                    e->lieu_atteste = g->lieu_reel[autre];
                 snprintf(e->description, MAX_TEXTE, DESC_FAUX[k], NOMS[autre],
                          lieu_phrase((Piece)g->lieu_reel[autre]));
             }
@@ -322,7 +326,7 @@ int game_should_trigger_trap(const Game *g)
     if (g->seconds_remaining <= 0) return 0;
     if (g->strategy.pending_trap >= 0) return 0;
     if (g->defis_strat_declenches >= STRATEGY_MAX_ROUNDS) return 0;
-    if (g->clues_since_event < 2) return 0;
+    if (g->clues_since_event < STRATEGY_CLUES_PER_TRAP) return 0;
     if (strategy_is_terminal(&g->strategy)) return 0;
     return 1;
 }
@@ -354,7 +358,8 @@ int game_trigger_trap(Game *g, StrategyAction *chosen, int *value, MinimaxStats 
     g->last_minimax_stats = ab_stats;
     g->last_plain_stats = pl_stats;
     g->defis_strat_declenches++;
-    g->clues_since_event = 0;
+    g->clues_since_event -= STRATEGY_CLUES_PER_TRAP;
+    if (g->clues_since_event < 0) g->clues_since_event = 0;
     g->last_trap_response = -1;
     g->last_trap_feedback[0] = '\0';
 

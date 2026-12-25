@@ -4,7 +4,10 @@
 #include "structures.h"
 
 /* Progression persistante du joueur : habilitation, défis, documents lus, quiz...
-   Fichier texte clé=valeur (lisible et robuste) ; la partie en cours est sauvegardée en binaire. */
+   Fichier texte clé=valeur (lisible et robuste) ; la partie en cours est sauvegardée
+   en binaire versionné (magic + version + taille + somme de contrôle FNV-1a + validation). */
+
+#define PARTIE_SAVE_VERSION 2u
 
 enum {
     DEFI_PIEGE_EVITE = 0,

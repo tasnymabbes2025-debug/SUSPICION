@@ -117,7 +117,7 @@ Sécurité et cas limites :
 `ai.c` et `investigation.c` demeurent indépendants de Minimax :
 
 - base de faits construite à partir des indices et déclarations découverts ;
-- 8 règles SI/ALORS ;
+- 8 règles SI/ALORS (la règle **R5** lit uniquement le champ public `Evidence.lieu_atteste` renseigné lors de la génération du scénario, et jamais `Game.lieu_reel[]`) ;
 - chaînage avant (`lister_contradictions`, mise à jour des faits) ;
 - chaînage arrière (détermination des vérifications manquantes pour une hypothèse) ;
 - arbre de décision de suspicion (`vue_arbre_suspects` dans `scr_strategie.c`).
@@ -139,10 +139,10 @@ Sécurité et cas limites :
 Validation exécutée localement (GCC 12.2.0, Linux, sans Raylib) :
 
 - `make -C code console` : compilation réussie (0 avertissement, 0 erreur).
-- `make -C code tests` : **18 656 vérifications, 0 échec**.
-- `make -C code strategy-tests` : **320 vérifications, 0 échec** (incluant la suite `test_utility_behavioral_signals`).
+- `make -C code tests` : **22 305 vérifications, 0 échec** (inclut `T24` non-fuite de `lieu_reel` dans R5 et `T25` robustesse des sauvegardes v2).
+- `make -C code strategy-tests` : **386 vérifications, 0 échec** (inclut `test_utility_behavioral_signals` et `test_easy_visit_challenge_counter`).
 - Compilation stricte `-std=c11 -Wall -Wextra -Wpedantic -Werror -O2` sur `console`, `tests` et `strategy_tests` : **0 avertissement, 0 erreur**.
-- AddressSanitizer + UndefinedBehaviorSanitizer (`-fsanitize=address,undefined`) sur `tests` (18 656 vérifications) et `strategy_tests` (320 vérifications) : **0 erreur, 0 échec**.
+- AddressSanitizer + UndefinedBehaviorSanitizer (`-fsanitize=address,undefined`) sur `tests` (22 305 vérifications) et `strategy_tests` (386 vérifications) : **0 erreur, 0 échec**.
 - Benchmark sur l'état initial de test à profondeur **6** :
   - Minimax pur : **373 nœuds** visités ;
   - Alpha-Beta : **96 nœuds** visités, **41 coupures** (~**74,3 %** de réduction) ;

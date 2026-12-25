@@ -386,6 +386,89 @@ static void test_utility_behavioral_signals(void)
     CHECK(strategy_utility(&s) == INT_MIN + 1);
 }
 
+static int drain_traps(Game *g, int max_iter)
+{
+    int triggered = 0;
+    for (int iter = 0; iter < max_iter && game_should_trigger_trap(g); ++iter) {
+        StrategyAction chosen;
+        int val = 0;
+        MinimaxStats stats;
+        char fb[MAX_TEXTE];
+        CHECK(game_trigger_trap(g, &chosen, &val, &stats));
+        /* Cannot stack another trap while pending */
+        CHECK(!game_should_trigger_trap(g));
+        CHECK(!game_trigger_trap(g, &chosen, &val, &stats));
+        StrategyResponse r = strategy_trap_response_for_choice((StrategyTrap)chosen.id, 0);
+        CHECK(game_resolve_trap(g, r, fb, sizeof fb));
+        triggered++;
+    }
+    return triggered;
+}
+
+static void setup_easy_room_clues(Game *g, Piece target, int count)
+{
+    for (int i = 0; i < NB_INDICES_PARTIE; i++) {
+        g->indices[i].piece = (i < count) ? target : (Piece)((target + 1) % NB_PIECES);
+        g->indices[i].decouvert = 0;
+        g->indices[i].prerequis = AUCUN;
+    }
+}
+
+static void test_easy_visit_challenge_counter(void)
+{
+    Game g;
+
+    /* 1. Exactement 2 indices : 1 defi, reste 0 */
+    init_game(&g, EASY, 123);
+    setup_easy_room_clues(&g, SALON, 2);
+    CHECK(visiter_piece(&g, SALON) == 2);
+    CHECK(g.clues_since_event == 2);
+    CHECK(drain_traps(&g, 5) == 1);
+    CHECK(g.defis_strat_declenches == 1 && g.clues_since_event == 0);
+    /* Visite repetee de la meme piece : aucun nouvel indice, aucun nouveau defi */
+    CHECK(visiter_piece(&g, SALON) == 0);
+    CHECK(g.clues_since_event == 0 && !game_should_trigger_trap(&g));
+
+    /* 2. Exactement 3 indices en une visite : 1 defi, reste 1 ; l'indice suivant declenche le 2e defi */
+    init_game(&g, EASY, 124);
+    setup_easy_room_clues(&g, SALON, 3);
+    CHECK(visiter_piece(&g, SALON) == 3);
+    CHECK(g.clues_since_event == 3);
+    CHECK(drain_traps(&g, 5) == 1);
+    CHECK(g.defis_strat_declenches == 1 && g.clues_since_event == 1);
+    CHECK(!game_should_trigger_trap(&g));
+    /* Deplacer un seul indice non decouvert dans CUISINE et visiter */
+    g.indices[3].piece = CUISINE;
+    for (int i = 4; i < NB_INDICES_PARTIE; i++) g.indices[i].piece = JARDIN;
+    CHECK(visiter_piece(&g, CUISINE) == 1);
+    CHECK(g.clues_since_event == 2);
+    CHECK(drain_traps(&g, 5) == 1);
+    CHECK(g.defis_strat_declenches == 2 && g.clues_since_event == 0);
+
+    /* 3. Exactement 4 indices en une visite : 2 defis, reste 0 */
+    init_game(&g, EASY, 125);
+    setup_easy_room_clues(&g, CHAMBRE, 4);
+    CHECK(visiter_piece(&g, CHAMBRE) == 4);
+    CHECK(drain_traps(&g, 5) == 2);
+    CHECK(g.defis_strat_declenches == 2 && g.clues_since_event == 0);
+
+    /* 4. Exactement 5 indices en une visite : 2 defis, reste 1 */
+    init_game(&g, EASY, 126);
+    setup_easy_room_clues(&g, CHAMBRE, 5);
+    CHECK(visiter_piece(&g, CHAMBRE) == 5);
+    CHECK(drain_traps(&g, 5) == 2);
+    CHECK(g.defis_strat_declenches == 2 && g.clues_since_event == 1);
+
+    /* 5. Plus de 4 indices (8 en une visite) : plafonne proprement a STRATEGY_MAX_ROUNDS (3) */
+    init_game(&g, EASY, 127);
+    setup_easy_room_clues(&g, BIBLIOTHEQUE, 8);
+    CHECK(visiter_piece(&g, BIBLIOTHEQUE) == 8);
+    CHECK(drain_traps(&g, 10) == STRATEGY_MAX_ROUNDS);
+    CHECK(g.defis_strat_declenches == STRATEGY_MAX_ROUNDS);
+    CHECK(!game_should_trigger_trap(&g));
+    CHECK(g.clues_since_event == 8 - 2 * STRATEGY_MAX_ROUNDS);
+}
+
 int main(void)
 {
     test_initialization_and_actions();
@@ -397,6 +480,7 @@ int main(void)
     test_minimax_alpha_beta_equivalence_matrix();
     test_public_state_separation_from_hidden_truth();
     test_real_game_integration_triggers_and_scoring();
+    test_easy_visit_challenge_counter();
     test_timer_pause_and_accusation_outcomes();
 
     printf("Strategy AI tests: %d checks, %d failures\n",

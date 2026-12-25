@@ -78,11 +78,13 @@ void ai_synchroniser_faits(Game *g)
    BASE DE REGLES  (SI ... ALORS ...)
    ==================================================================== */
 
-/* Lieu atteste par un indice pour le suspect s (ou AUCUN) */
-static int lieu_atteste(const Game *g, const Evidence *e, int s)
+/* Lieu publiquement atteste par un indice (ou AUCUN).
+   Ne lit JAMAIS la verite cachee g->lieu_reel[]. */
+static int lieu_atteste(const Evidence *e)
 {
-    if (e->type == INDICE_INCRIMINANT) return BIBLIOTHEQUE;
-    if (e->type == INDICE_INNOCENTANT) return g->lieu_reel[s];
+    if (!e || e->type == INDICE_NEUTRE) return AUCUN;
+    if (e->lieu_atteste >= 0 && e->lieu_atteste < NB_PIECES)
+        return e->lieu_atteste;
     return AUCUN;
 }
 
@@ -157,7 +159,7 @@ static int r5_faux_alibi(Game *g)
         for (int c = 0; c < b->nb; c++) {
             Fait fc = b->faits[c];
             if (fc.type != FAIT_INDICE_DECOUVERT || fc.suspect != fa.suspect) continue;
-            int lieu = lieu_atteste(g, &g->indices[fc.arg], fa.suspect);
+            int lieu = lieu_atteste(&g->indices[fc.arg]);
             if (lieu != AUCUN && lieu != fa.arg)
                 n += ai_ajouter_fait(b, FAIT_FAUX_ALIBI, fa.suspect, fc.arg, lieu,
                                      ORIGINE_DEDUIT, 5);

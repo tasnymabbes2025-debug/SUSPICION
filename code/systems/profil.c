@@ -1,11 +1,13 @@
 /* profil.c - progression, habilitation (XP) et sauvegardes */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include "profil.h"
 #include "lore.h"
 
 #define MAGIE_PARTIE 0x53555350u   /* "SUSP" */
+#define ALL_TRAPS_VALID_MASK ((1u << (unsigned)TRAP_COUNT) - 1u)
 
 void profil_init(Profil *p)
 {
@@ -104,15 +106,19 @@ int profil_sauver(const Profil *p, const char *chemin)
 int profil_charger(Profil *p, const char *chemin)
 {
     char ligne[256];
-    FILE *f = fopen(chemin, "r");
+    FILE *f;
+    int version = 1;
     profil_init(p);
+    if (!chemin) return 0;
+    f = fopen(chemin, "r");
     if (!f) return 0;
     while (fgets(ligne, sizeof ligne, f)) {
         char *eq = strchr(ligne, '=');
         if (!eq) continue;
         *eq = '\0';
         const char *k = ligne, *v = eq + 1;
-        if      (!strcmp(k, "xp"))        sscanf(v, "%d", &p->xp);
+        if      (!strcmp(k, "version"))   sscanf(v, "%d", &version);
+        else if (!strcmp(k, "xp"))        sscanf(v, "%d", &p->xp);
         else if (!strcmp(k, "defis"))     sscanf(v, "%u", &p->defis);
         else if (!strcmp(k, "docs"))      sscanf(v, "%u", &p->docs_lus);
         else if (!strcmp(k, "chiffres"))  sscanf(v, "%u", &p->chiffres);
@@ -126,30 +132,220 @@ int profil_charger(Profil *p, const char *chemin)
         else if (!strcmp(k, "son"))       sscanf(v, "%d", &p->son);
     }
     fclose(f);
+    if (version != 1) {
+        profil_init(p);
+        return 0;
+    }
     if (p->xp < 0) p->xp = 0;
+    if (p->parties_jouees < 0) p->parties_jouees = 0;
+    if (p->parties_gagnees < 0) p->parties_gagnees = 0;
+    if (p->parties_gagnees > p->parties_jouees) p->parties_gagnees = p->parties_jouees;
+    for (int i = 0; i < 4; i++) if (p->quiz_best[i] < 0) p->quiz_best[i] = 0;
+    for (int i = 0; i < NB_SCENARIOS_MAX; i++) if (p->scen_pts[i] < 0) p->scen_pts[i] = 0;
+    p->son = p->son ? 1 : 0;
     return 1;
+}
+
+static uint32_t fnv1a_32(const void *data, size_t len)
+{
+    const unsigned char *p = (const unsigned char *)data;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++) {
+        h ^= (uint32_t)p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static int chaine_terminee(const char *s, size_t max_len)
+{
+    return memchr(s, '\0', max_len) != NULL;
+}
+
+static int partie_valider(const Game *g)
+{
+    int nb_coupables = 0;
+    if (!g) return 0;
+    if (g->etat != PARTIE_EN_COURS) return 0;
+    if (g->difficulte < EASY || g->difficulte > HARD) return 0;
+    if (g->params.max_questions <= 0 || g->params.max_accusations <= 0 ||
+        g->params.seuil_pression < 1) return 0;
+    if (g->params.aide_ia < AIDE_FAIBLE || g->params.aide_ia > AIDE_FORTE) return 0;
+    if (g->params.score_visible != 0 && g->params.score_visible != 1) return 0;
+    if (g->scenario < 0 || g->scenario >= NB_SCENARIOS) return 0;
+    if (g->coupable_id < 0 || g->coupable_id >= NB_SUSPECTS) return 0;
+    if (g->piece_courante < BIBLIOTHEQUE || g->piece_courante > SALON) return 0;
+    if (g->questions_posees < 0 || g->questions_restantes < 0 || g->accusations_restantes < 0)
+        return 0;
+
+    for (int s = 0; s < NB_SUSPECTS; s++) {
+        const Suspect *p = &g->suspects[s];
+        if (p->id != s) return 0;
+        if (!chaine_terminee(p->nom, sizeof p->nom) || !chaine_terminee(p->role, sizeof p->role))
+            return 0;
+        if (p->personnalite < NERVEUX || p->personnalite > INTELLIGENT) return 0;
+        if ((p->a_un_mobile != 0 && p->a_un_mobile != 1) ||
+            (p->faux_alibi != 0 && p->faux_alibi != 1) ||
+            (p->coupable != 0 && p->coupable != 1)) return 0;
+        if (p->pression < 0 || p->score_suspicion < 0 || p->score_suspicion > 100) return 0;
+        if (g->lieu_reel[s] < 0 || g->lieu_reel[s] >= NB_PIECES) return 0;
+        if (g->alibi_declare[s] < AUCUN || g->alibi_declare[s] >= NB_PIECES) return 0;
+        nb_coupables += p->coupable;
+    }
+    if (nb_coupables != 1 || g->suspects[g->coupable_id].coupable != 1) return 0;
+
+    for (int q = 0; q < NB_QUESTIONS; q++) {
+        if (g->questions[q].id != q) return 0;
+        if (g->questions[q].type < Q_LIEU || g->questions[q].type > Q_EMPREINTES) return 0;
+        if (!chaine_terminee(g->questions[q].texte, sizeof g->questions[q].texte)) return 0;
+    }
+
+    for (int i = 0; i < NB_INDICES_PARTIE; i++) {
+        const Evidence *e = &g->indices[i];
+        if (e->id != i) return 0;
+        if (e->categorie < 0 || e->categorie >= NB_CATEGORIES) return 0;
+        if (!chaine_terminee(e->nom, sizeof e->nom) ||
+            !chaine_terminee(e->description, sizeof e->description)) return 0;
+        if (e->piece < BIBLIOTHEQUE || e->piece > SALON) return 0;
+        if (e->type < INDICE_INCRIMINANT || e->type > INDICE_NEUTRE) return 0;
+        if (e->suspect_associe < AUCUN || e->suspect_associe >= NB_SUSPECTS) return 0;
+        if (e->lieu_atteste < AUCUN || e->lieu_atteste >= NB_PIECES) return 0;
+        if (e->decouvert != 0 && e->decouvert != 1) return 0;
+        if (e->prerequis < AUCUN || e->prerequis >= NB_INDICES_PARTIE) return 0;
+    }
+
+    for (int s = 0; s < NB_SUSPECTS; s++) {
+        for (int q = 0; q < NB_QUESTIONS; q++) {
+            if (g->historique[s][q] != 0 && g->historique[s][q] != 1) return 0;
+            if (g->declaration[s][q] < DECL_AUCUNE || g->declaration[s][q] > DECL_AVEU) return 0;
+        }
+        for (int i = 0; i < NB_INDICES_PARTIE; i++) {
+            if (g->preuves_presentees[s][i] != 0 && g->preuves_presentees[s][i] != 1) return 0;
+        }
+    }
+
+    if (g->base.nb < 0 || g->base.nb > MAX_FAITS) return 0;
+    for (int k = 0; k < g->base.nb; k++) {
+        const Fait *f = &g->base.faits[k];
+        if (f->type < 0 || f->type >= NB_TYPES_FAITS) return 0;
+        if (f->suspect < 0 || f->suspect >= NB_SUSPECTS) return 0;
+        if (f->origine != ORIGINE_OBSERVE && f->origine != ORIGINE_DEDUIT) return 0;
+        switch (f->type) {
+        case FAIT_INDICE_DECOUVERT:
+        case FAIT_EMPREINTES_LIEU:
+        case FAIT_INDICE_ACCABLANT:
+        case FAIT_FAUX_ALIBI:
+        case FAIT_CONTRADICTION_ALIBI:
+        case FAIT_CONTRADICTION_MENSONGE:
+        case FAIT_INNOCENCE:
+            if (f->arg < 0 || f->arg >= NB_INDICES_PARTIE) return 0;
+            break;
+        case FAIT_ALIBI_DECLARE:
+            if (f->arg < 0 || f->arg >= NB_PIECES) return 0;
+            break;
+        case FAIT_DECLARATION:
+            if (f->arg < 0 || f->arg >= NB_QUESTIONS) return 0;
+            if (f->valeur < DECL_AUCUNE || f->valeur > DECL_AVEU) return 0;
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (g->player_score < 0 || g->mnemosyne_score < 0) return 0;
+    if (g->seconds_remaining < 0 || g->seconds_remaining > STRATEGY_INITIAL_SECONDS) return 0;
+    if (g->clues_since_event < 0) return 0;
+    if (g->defis_strat_declenches < 0 || g->defis_strat_declenches > STRATEGY_MAX_ROUNDS) return 0;
+    if (g->pending_riddle_id < 0 || g->pending_riddle_id >= strategy_riddle_count()) return 0;
+    if (!chaine_terminee(g->last_trap_feedback, sizeof g->last_trap_feedback)) return 0;
+
+    if (g->strategy.player_score < 0 || g->strategy.mnemosyne_score < 0) return 0;
+    if (g->strategy.seconds_remaining < 0 || g->strategy.seconds_remaining > STRATEGY_INITIAL_SECONDS)
+        return 0;
+    if (g->strategy.investigation_progress < 0 || g->strategy.investigation_progress > 100)
+        return 0;
+    if (g->strategy.detected_traps < 0 || g->strategy.accepted_false_leads < 0 ||
+        g->strategy.failed_challenges < 0) return 0;
+    if (g->strategy.rounds_completed < 0 || g->strategy.rounds_completed > STRATEGY_MAX_ROUNDS)
+        return 0;
+    if ((g->strategy.used_traps_mask & ~ALL_TRAPS_VALID_MASK) != 0u) return 0;
+    if (g->strategy.pending_trap < -1 || g->strategy.pending_trap >= TRAP_COUNT) return 0;
+    if (g->strategy.turn != STRATEGY_TURN_MNEMOSYNE &&
+        g->strategy.turn != STRATEGY_TURN_DETECTIVE) return 0;
+
+    return 1;
+}
+
+static int ecrire_partie_flux(FILE *f, const Game *g)
+{
+    uint32_t magie = MAGIE_PARTIE;
+    uint32_t version = PARTIE_SAVE_VERSION;
+    uint32_t taille = (uint32_t)sizeof *g;
+    uint32_t somme = fnv1a_32(g, sizeof *g);
+
+    return fwrite(&magie, sizeof magie, 1, f) == 1 &&
+           fwrite(&version, sizeof version, 1, f) == 1 &&
+           fwrite(&taille, sizeof taille, 1, f) == 1 &&
+           fwrite(&somme, sizeof somme, 1, f) == 1 &&
+           fwrite(g, sizeof *g, 1, f) == 1;
 }
 
 int partie_sauver(const Game *g, const char *chemin)
 {
-    FILE *f = fopen(chemin, "wb");
-    unsigned magie = MAGIE_PARTIE, taille = (unsigned)sizeof *g;
+    FILE *f;
+    int ok;
+    if (!g || !chemin || chemin[0] == '\0') return 0;
+
+#ifndef _WIN32
+    char tmp_path[1024];
+    size_t len = strlen(chemin);
+    if (len + 5 < sizeof tmp_path) {
+        snprintf(tmp_path, sizeof tmp_path, "%s.tmp", chemin);
+        f = fopen(tmp_path, "wb");
+        if (!f) return 0;
+        ok = ecrire_partie_flux(f, g);
+        if (fclose(f) != 0 || !ok) {
+            remove(tmp_path);
+            return 0;
+        }
+        if (rename(tmp_path, chemin) != 0) {
+            remove(tmp_path);
+            return 0;
+        }
+        return 1;
+    }
+#endif
+
+    f = fopen(chemin, "wb");
     if (!f) return 0;
-    int ok = fwrite(&magie, sizeof magie, 1, f) == 1 && fwrite(&taille, sizeof taille, 1, f) == 1 &&
-             fwrite(g, sizeof *g, 1, f) == 1;
+    ok = ecrire_partie_flux(f, g);
     return fclose(f) == 0 && ok;
 }
 
 int partie_charger(Game *g, const char *chemin)
 {
-    FILE *f = fopen(chemin, "rb");
-    unsigned magie = 0, taille = 0;
+    FILE *f;
+    uint32_t magie = 0, version = 0, taille = 0, somme = 0;
     Game tmp;
+    int ok;
+    if (!g || !chemin || chemin[0] == '\0') return 0;
+
+    f = fopen(chemin, "rb");
     if (!f) return 0;
-    int ok = fread(&magie, sizeof magie, 1, f) == 1 && fread(&taille, sizeof taille, 1, f) == 1 &&
-             magie == MAGIE_PARTIE && taille == (unsigned)sizeof tmp && fread(&tmp, sizeof tmp, 1, f) == 1;
+    ok = fread(&magie, sizeof magie, 1, f) == 1 &&
+         fread(&version, sizeof version, 1, f) == 1 &&
+         fread(&taille, sizeof taille, 1, f) == 1 &&
+         fread(&somme, sizeof somme, 1, f) == 1 &&
+         magie == MAGIE_PARTIE &&
+         version == PARTIE_SAVE_VERSION &&
+         taille == (uint32_t)sizeof tmp &&
+         fread(&tmp, sizeof tmp, 1, f) == 1 &&
+         fgetc(f) == EOF;
     fclose(f);
-    if (!ok || tmp.coupable_id < 0 || tmp.coupable_id >= NB_SUSPECTS || tmp.etat != PARTIE_EN_COURS) return 0;
+
+    if (!ok) return 0;
+    if (fnv1a_32(&tmp, sizeof tmp) != somme) return 0;
+    if (!partie_valider(&tmp)) return 0;
     *g = tmp;
     return 1;
 }

@@ -45,7 +45,7 @@ Le module **IA Stratégique** (`E_STRATEGIE`, Minimax / Alpha-Beta et arbre de d
 ## Fonctionnement compétitif
 
 - **Chronomètre** : **600 secondes** (10 minutes). Il défile en continu dans l'interface graphique (en pause uniquement sur l'écran de pause), s'arrête sur un écran terminal, reste borné à `>= 0` et entraîne une défaite immédiate à `0`.
-- **Confrontation stratégique** : tous les **2 nouveaux indices découverts**, MNÉMOSYNE déclenche un défi sélectionné par **Alpha-Beta** (profondeur 6) à partir du seul état public `StrategyState` (jamais `coupable_id`, `Suspect.coupable` ni `lieu_reel`). Maximum **3 défis par partie**, chaque type de piège utilisé au plus une fois (`Fausse piste`, `Distraction`, `Énigme logique`, `Contradiction stratégique`). Pour les fausses pistes et contradictions stratégiques, l'écran graphique affiche jusqu'à 3 indices publics déjà découverts (nom et pièce uniquement, sans vérité cachée ni catégorie de déclaration).
+- **Confrontation stratégique** : tous les **2 nouveaux indices découverts** (`STRATEGY_CLUES_PER_TRAP`), MNÉMOSYNE déclenche un défi sélectionné par **Alpha-Beta** (profondeur 6) à partir du seul état public `StrategyState` (jamais `coupable_id`, `Suspect.coupable` ni `lieu_reel`). Le compteur `clues_since_event` est décrémenté de `STRATEGY_CLUES_PER_TRAP` (plancher à `0`) au lieu d'être remis à zéro, afin de préserver les indices excédentaires découverts lors d'une même visite (notamment en difficulté Easy). Maximum **3 défis par partie**, chaque type de piège utilisé au plus une fois (`Fausse piste`, `Distraction`, `Énigme logique`, `Contradiction stratégique`). Pour les fausses pistes et contradictions stratégiques, l'écran graphique affiche jusqu'à 3 indices publics déjà découverts (nom et pièce uniquement, sans vérité cachée ni catégorie de déclaration).
 - **Fonction d'utilité déterministe** (aucun Machine Learning) :
   ```text
   U(s) = score_mnemosyne - score_detective
@@ -67,7 +67,7 @@ Le module **IA Stratégique** (`E_STRATEGIE`, Minimax / Alpha-Beta et arbre de d
 ## Fonctionnalités du jeu
 
 - **Enquête** : carte du manoir (**5 pièces**, **8 indices**), interrogatoires avec jauge de pression et présentation de preuves, accusation avec confirmation et bilan comparatif.
-- **Analyse IA explicable (système expert)** : distincte de Minimax, elle maintient une base de faits, applique 8 règles **SI/ALORS**, exécute le **chaînage avant** et le **chaînage arrière**, détecte les contradictions et propose des vérifications hiérarchisées.
+- **Analyse IA explicable (système expert)** : distincte de Minimax, elle maintient une base de faits, applique 8 règles **SI/ALORS**, exécute le **chaînage avant** et le **chaînage arrière**, détecte les contradictions et propose des vérifications hiérarchisées. La règle **R5** raisonne exclusivement à partir du champ public `Evidence.lieu_atteste` (jamais `g->lieu_reel[]`).
 - **IA Stratégique (Minimax & Alpha-Beta)** : inspecteur de l'état public `StrategyState`, comparaison entre Minimax pur et Alpha-Beta (profondeur 2 à 6, nœuds visités, feuilles évaluées, coupures) et arbre de décision des suspects issu de `ai.c`.
 - **Mnémosyne (dialogue)** : système déterministe par mots-clés, jetons, mots vides et distance d'édition (`code/systems/text_utils.c`), 30+ intentions, paliers d'habilitation et explication du traitement. Aucun modèle de langage ni apprentissage automatique.
 - **Histoire, archives, Codex et progression** : dossier illustré, chronologie de 14 événements, 18 documents classifiés dont 3 messages chiffrés (César, clôture, Vigenère), 7 dossiers de personnages, 5 épilogues, 32 fiches de Codex, 32 questions de quiz, 6 scénarios de décision et 6 défis de profil.
@@ -137,16 +137,16 @@ SUSPICION/
 | `systems/` | Habilitation et sauvegardes (`profil`), données narratives (`lore`), 32 fiches/quiz (`codex`), chiffrements (`crypto`), traitement de texte déterministe (`text_utils`) |
 | `tests/` | Suites de tests unitaires et d'intégration (`tests.c`, `tests_strategy.c`) |
 
-Sauvegardes locales : `suspicion_profil.txt` (progression) et `suspicion_partie.sav` (partie en cours).
+Sauvegardes locales : `suspicion_profil.txt` (progression, `version=1` vérifiée au chargement) et `suspicion_partie.sav` (partie en cours, format binaire **version 2** : magic `SUSP`, `version`, `payload_size`, somme de contrôle **FNV-1a 32 bits**, vérification d'absence d'octets excédentaires et validation complète des champs avant affectation ; les anciennes sauvegardes v1 non versionnées sont refusées sans écrasement). Les tests écrivent uniquement dans le dossier temporaire système (`TMPDIR`/`TEMP`/`TMP`, ou `/tmp`) et nettoient leurs fichiers automatiquement.
 Raccourcis graphiques : `Échap` (pause / retour, désactivé pendant un défi stratégique actif), `F11` (plein écran), `M` (son), `Entrée` (valider), `Espace` (page suivante).
 
 ## Validation et résultats de tests
 
 Résultats enregistrés pour la logique C11, la version console et les suites de tests automatisées :
 
-- **Suite principale (`make tests`)** : **18 656 vérifications**, **0 échec**.
-- **Suite stratégique (`make strategy-tests`)** : **320 vérifications**, **0 échec**.
-- **Compilation stricte C11** (`-std=c11 -Wall -Wextra -Wpedantic -Werror -O2`) et **AddressSanitizer / UndefinedBehaviorSanitizer** : **0 échec signalé**.
+- **Suite principale (`make tests`)** : **22 305 vérifications**, **0 échec** (inclut `T24` non-fuite de `lieu_reel` dans R5 et `T25` robustesse du format de sauvegarde versionné).
+- **Suite stratégique (`make strategy-tests`)** : **386 vérifications**, **0 échec** (inclut le compteur de défis en difficulté Easy pour 2, 3, 4, 5 et 8 indices en une visite).
+- **Compilation stricte C11** (`-std=c11 -Wall -Wextra -Wpedantic -Werror -O2`) et **AddressSanitizer / UndefinedBehaviorSanitizer** : **0 avertissement, 0 erreur**.
 - **Benchmark à profondeur 6** (état initial de test) :
   - **Minimax pur** : **373 nœuds** visités ;
   - **Alpha-Beta** : **96 nœuds** visités et **41 coupures** (~74,3 % de réduction), décisions identiques vérifiées sur 24 états publics déterministes.

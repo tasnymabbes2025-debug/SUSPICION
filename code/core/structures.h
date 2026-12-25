@@ -133,6 +133,7 @@ typedef struct {
     Piece      piece;
     TypeIndice type;
     int        suspect_associe;          /* id du suspect, ou AUCUN */
+    int        lieu_atteste;             /* Piece publiquement attestee, ou AUCUN */
     int        decouvert;                /* 0/1 : devient 1 UNE seule fois */
     int        prerequis;                /* id d'un indice a trouver avant, ou AUCUN (Hard) */
 } Evidence;
