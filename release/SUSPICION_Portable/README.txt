@@ -18,9 +18,7 @@ vous pouvez egalement utiliser le lanceur de secours "Lancer_SUSPICION.bat".
 
 2. CONTENU DU DOSSIER PORTABLE
 ------------------------------
-- SUSPICION.exe          : Application graphique (C11 + Raylib, x64)
-- libraylib.dll          : Bibliotheque graphique/audio Raylib
-- glfw3.dll              : Bibliotheque de fenetrage GLFW3
+- SUSPICION.exe          : Application graphique autonome (C11 + Raylib/GLFW3 lies statiquement, x64)
 - assets\fonts\          : Polices de caracteres (licences OFL incluses)
 - Lancer_SUSPICION.bat   : Lanceur de secours optionnel
 - README.txt             : Ce fichier d'instructions

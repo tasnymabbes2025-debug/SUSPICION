@@ -62,10 +62,12 @@ BUILD = build
 # Configuration Windows / Linux
 ifeq ($(OS),Windows_NT)
     EXE    = .exe
-    RAYLIB = -lraylib -lopengl32 -lgdi32 -lwinmm
+    GUI_PLATFORM_SRC = interface/glfw_static_shim.c
+    RAYLIB = -Wl,-Bstatic -lraylib -lglfw3 -Wl,-Bdynamic -lopengl32 -lgdi32 -lwinmm -lshell32 -luser32
     CLEAN_CMD = rm -rf $(BUILD) suspicion_console.exe suspicion.exe suspicion_tests.exe strategy_tests.exe debug.exe release.exe
 else
     EXE    =
+    GUI_PLATFORM_SRC =
     RAYLIB = -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
     CLEAN_CMD = rm -rf $(BUILD) suspicion_console suspicion suspicion_tests strategy_tests debug release
 endif
@@ -73,7 +75,7 @@ endif
 # Fichiers objets (la hiérarchie des modules est reproduite sous build/)
 CONSOLE_OBJ = $(addprefix $(BUILD)/console/,$(LOGIQUE:.c=.o))
 TEST_OBJ    = $(addprefix $(BUILD)/tests/,$(LOGIQUE:.c=.o))
-GUI_OBJ     = $(addprefix $(BUILD)/gui/,$(LOGIQUE:.c=.o) $(GUI_UI:.c=.o))
+GUI_OBJ     = $(addprefix $(BUILD)/gui/,$(LOGIQUE:.c=.o) $(GUI_UI:.c=.o) $(GUI_PLATFORM_SRC:.c=.o))
 DEBUG_OBJ   = $(addprefix $(BUILD)/debug/,$(LOGIQUE:.c=.o))
 RELEASE_OBJ = $(addprefix $(BUILD)/release/,$(LOGIQUE:.c=.o))
 

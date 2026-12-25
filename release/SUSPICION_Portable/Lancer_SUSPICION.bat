@@ -15,7 +15,7 @@ set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
     echo.
     echo [ERREUR] SUSPICION.exe s'est ferme avec le code d'erreur %RC%.
-    echo Verifiez la presence de libraylib.dll, glfw3.dll et du dossier assets\.
+    echo Verifiez la presence du dossier assets\ et vos pilotes OpenGL.
     pause
     exit /b %RC%
 )
