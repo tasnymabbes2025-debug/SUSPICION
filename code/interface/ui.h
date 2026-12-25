@@ -64,6 +64,8 @@ typedef struct {
 extern Ui ui;
 
 /* navigation et progression */
+const char *ui_chemin_profil(void);
+const char *ui_chemin_partie(void);
 void aller(int ecran);
 void ui_xp(int gain, const char *raison);
 void ui_sauver(void);

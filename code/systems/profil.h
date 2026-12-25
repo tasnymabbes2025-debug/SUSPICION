@@ -52,6 +52,7 @@ int  profil_fin_partie(Profil *p, int difficulte, int victoire, int coupable); /
 
 int  profil_sauver(const Profil *p, const char *chemin);
 int  profil_charger(Profil *p, const char *chemin);  /* 1 = chargé, 0 = absent / illisible (init par défaut) */
+int  profil_preparer_dossier_utilisateur(char *out, size_t max_len, const char *app_dir);
 
 int  partie_sauver(const Game *g, const char *chemin);
 int  partie_charger(Game *g, const char *chemin);

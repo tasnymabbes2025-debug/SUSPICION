@@ -6,7 +6,7 @@
 #include <string.h>
 #include "ui.h"
 
-#define FICHIER_PARTIE "suspicion_partie.sav"
+#define FICHIER_PARTIE (ui_chemin_partie())
 
 static const char *SAISON[NB_PIECES] = {
     "Là où Richard a été retrouvé. Une paroi mobile dissimule un couloir technique qui mène à l’aile nord.",

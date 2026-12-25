@@ -1,0 +1,7 @@
+Polices incluses (SIL Open Font License 1.1, voir les fichiers OFL-*.txt) :
+  Cinzel, Cinzel Decorative ......... Natanael Gama            https://fonts.google.com/specimen/Cinzel
+  Rajdhani .......................... Indian Type Foundry      https://fonts.google.com/specimen/Rajdhani
+  Crimson Pro ....................... Jacques Le Bailly        https://fonts.google.com/specimen/Crimson+Pro
+  Share Tech Mono ................... Carrois Apostrophe       https://fonts.google.com/specimen/Share+Tech+Mono
+  Orbitron .......................... Matt McInerney           https://fonts.google.com/specimen/Orbitron
+Source : dépôt google/fonts. Chaque police reste sous sa propre licence OFL ; elles ne sont pas vendues séparément.

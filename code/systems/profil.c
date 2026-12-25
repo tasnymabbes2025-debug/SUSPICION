@@ -2,7 +2,15 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <errno.h>
+#include <sys/stat.h>
+#endif
 #include "profil.h"
 #include "lore.h"
 
@@ -348,4 +356,146 @@ int partie_charger(Game *g, const char *chemin)
     if (!partie_valider(&tmp)) return 0;
     *g = tmp;
     return 1;
+}
+
+static int creer_dossier_simple(const char *dir)
+{
+    if (!dir || !dir[0]) return 0;
+#ifdef _WIN32
+    if (!CreateDirectoryA(dir, NULL)) {
+        DWORD err = GetLastError();
+        if (err != ERROR_ALREADY_EXISTS) return 0;
+    }
+    DWORD attr = GetFileAttributesA(dir);
+    return (attr != INVALID_FILE_ATTRIBUTES) && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+#else
+    if (mkdir(dir, 0755) != 0 && errno != EEXIST) return 0;
+    struct stat st;
+    return stat(dir, &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+static int creer_dossier_recursif(const char *dir)
+{
+    char tmp[1024];
+    size_t len;
+    if (!dir || !dir[0]) return 0;
+    len = strlen(dir);
+    if (len >= sizeof tmp) return 0;
+    memcpy(tmp, dir, len + 1);
+    while (len > 1 && (tmp[len - 1] == '/' || tmp[len - 1] == '\\')) {
+        if (len == 3 && tmp[1] == ':') break;
+        tmp[--len] = '\0';
+    }
+    for (size_t i = 1; i < len; i++) {
+        if (tmp[i] != '/' && tmp[i] != '\\') continue;
+        if (i == 2 && tmp[1] == ':') continue;
+        char c = tmp[i];
+        tmp[i] = '\0';
+        if (tmp[0] != '\0' && !(i == 2 && tmp[1] == ':')) {
+            /* Ignore errors on existing drive roots / intermediate dirs unless final check fails */
+            creer_dossier_simple(tmp);
+        }
+        tmp[i] = c;
+    }
+    return creer_dossier_simple(tmp);
+}
+
+static int dossier_est_inscriptible(const char *dir)
+{
+    char probe[1024];
+    FILE *f;
+    size_t len;
+    if (!dir || !dir[0]) return 0;
+    len = strlen(dir);
+    if (len + 32 >= sizeof probe) return 0;
+    if (strcmp(dir, ".") == 0) {
+        snprintf(probe, sizeof probe, ".suspicion_write_test.tmp");
+    } else {
+        char sep = (dir[len - 1] == '/' || dir[len - 1] == '\\') ? '\0' :
+#ifdef _WIN32
+                   '\\';
+#else
+                   '/';
+#endif
+        if (sep) snprintf(probe, sizeof probe, "%s%c.suspicion_write_test.tmp", dir, sep);
+        else     snprintf(probe, sizeof probe, "%s.suspicion_write_test.tmp", dir);
+    }
+    f = fopen(probe, "wb");
+    if (!f) return 0;
+    fclose(f);
+    remove(probe);
+    return 1;
+}
+
+static int copier_dossier_sans_slash_fin(char *out, size_t max_len, const char *src)
+{
+    size_t len;
+    if (!out || max_len == 0 || !src || !src[0]) return 0;
+    len = strlen(src);
+    if (len >= max_len) return 0;
+    memcpy(out, src, len + 1);
+    while (len > 1 && (out[len - 1] == '/' || out[len - 1] == '\\')) {
+        if (len == 3 && out[1] == ':') break;
+        out[--len] = '\0';
+    }
+    return 1;
+}
+
+/* Prepare un dossier utilisateur inscriptible (priorite : %APPDATA%/SUSPICION,
+   %LOCALAPPDATA%/SUSPICION, etc.) afin de fonctionner sans droits admin. */
+int profil_preparer_dossier_utilisateur(char *out, size_t max_len, const char *app_dir)
+{
+    char cand[1024];
+    if (!out || max_len < 2) return 0;
+
+#ifdef _WIN32
+    const char *env_vars[] = { "APPDATA", "LOCALAPPDATA", "USERPROFILE", "TEMP" };
+    for (unsigned i = 0; i < sizeof env_vars / sizeof env_vars[0]; i++) {
+        const char *base = getenv(env_vars[i]);
+        if (!base || !base[0]) continue;
+        size_t blen = strlen(base);
+        char sep = (base[blen - 1] == '/' || base[blen - 1] == '\\') ? '\0' : '\\';
+        if (sep) snprintf(cand, sizeof cand, "%s%cSUSPICION", base, sep);
+        else     snprintf(cand, sizeof cand, "%sSUSPICION", base);
+        if (creer_dossier_recursif(cand) && dossier_est_inscriptible(cand) &&
+            strlen(cand) < max_len) {
+            snprintf(out, max_len, "%s", cand);
+            return 1;
+        }
+    }
+#else
+    const char *xdg = getenv("XDG_DATA_HOME");
+    if (xdg && xdg[0]) {
+        snprintf(cand, sizeof cand, "%s/SUSPICION", xdg);
+        if (creer_dossier_recursif(cand) && dossier_est_inscriptible(cand) &&
+            strlen(cand) < max_len) {
+            snprintf(out, max_len, "%s", cand);
+            return 1;
+        }
+    }
+    const char *home = getenv("HOME");
+    if (home && home[0]) {
+        snprintf(cand, sizeof cand, "%s/.local/share/SUSPICION", home);
+        if (creer_dossier_recursif(cand) && dossier_est_inscriptible(cand) &&
+            strlen(cand) < max_len) {
+            snprintf(out, max_len, "%s", cand);
+            return 1;
+        }
+    }
+#endif
+
+    if (copier_dossier_sans_slash_fin(cand, sizeof cand, app_dir) &&
+        dossier_est_inscriptible(cand) && strlen(cand) < max_len) {
+        snprintf(out, max_len, "%s", cand);
+        return 1;
+    }
+
+    if (dossier_est_inscriptible(".")) {
+        snprintf(out, max_len, ".");
+        return 1;
+    }
+
+    snprintf(out, max_len, ".");
+    return 0;
 }

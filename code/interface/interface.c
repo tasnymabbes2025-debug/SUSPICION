@@ -13,8 +13,94 @@
 Ui ui;
 void interface_qa(const char *dir, RenderTexture2D c);
 
-#define FICHIER_PROFIL "suspicion_profil.txt"
-#define FICHIER_PARTIE "suspicion_partie.sav"
+#define FICHIER_PROFIL (ui_chemin_profil())
+#define FICHIER_PARTIE (ui_chemin_partie())
+
+static char g_chemin_profil[1024];
+static char g_chemin_partie[1024];
+static int  g_chemins_init = 0;
+
+static void joindre_chemin(char *out, size_t n, const char *dir, const char *nom)
+{
+    size_t len = dir ? strlen(dir) : 0;
+    if (!dir || len == 0 || (len == 1 && dir[0] == '.')) {
+        snprintf(out, n, "%s", nom);
+        return;
+    }
+    char sep = (dir[len - 1] == '/' || dir[len - 1] == '\\') ? '\0' :
+#ifdef _WIN32
+               '\\';
+#else
+               '/';
+#endif
+    if (sep) snprintf(out, n, "%s%c%s", dir, sep, nom);
+    else     snprintf(out, n, "%s%s", dir, nom);
+}
+
+static void migrer_fichier_si_absent(const char *dest, const char *nom, const char *app_dir, int est_partie)
+{
+    FILE *f = fopen(dest, "rb");
+    if (f) { fclose(f); return; }
+
+    char src[1024];
+    const char *bases[2] = { app_dir, "." };
+    for (int i = 0; i < 2; i++) {
+        if (!bases[i] || !bases[i][0]) continue;
+        joindre_chemin(src, sizeof src, bases[i], nom);
+        if (strcmp(src, dest) == 0) continue;
+        if (!est_partie) {
+            Profil tmp;
+            if (profil_charger(&tmp, src)) {
+                profil_sauver(&tmp, dest);
+                return;
+            }
+        } else {
+            Game tmp;
+            if (partie_charger(&tmp, src)) {
+                partie_sauver(&tmp, dest);
+                return;
+            }
+        }
+    }
+}
+
+static void init_chemins_sauvegarde(void)
+{
+    if (g_chemins_init) return;
+    g_chemins_init = 1;
+
+    const char *app_dir = GetApplicationDirectory();
+    char dir[960];
+    profil_preparer_dossier_utilisateur(dir, sizeof dir, app_dir);
+    joindre_chemin(g_chemin_profil, sizeof g_chemin_profil, dir, "suspicion_profil.txt");
+    joindre_chemin(g_chemin_partie, sizeof g_chemin_partie, dir, "suspicion_partie.sav");
+
+    if (!getenv("SUSPICION_SHOTS")) {
+        char marker[1024];
+        joindre_chemin(marker, sizeof marker, dir, ".migrated");
+        FILE *mf = fopen(marker, "rb");
+        if (!mf) {
+            migrer_fichier_si_absent(g_chemin_profil, "suspicion_profil.txt", app_dir, 0);
+            migrer_fichier_si_absent(g_chemin_partie, "suspicion_partie.sav", app_dir, 1);
+            mf = fopen(marker, "wb");
+            if (mf) fclose(mf);
+        } else {
+            fclose(mf);
+        }
+    }
+}
+
+const char *ui_chemin_profil(void)
+{
+    init_chemins_sauvegarde();
+    return g_chemin_profil;
+}
+
+const char *ui_chemin_partie(void)
+{
+    init_chemins_sauvegarde();
+    return g_chemin_partie;
+}
 
 /* ====================================================================
    NAVIGATION
@@ -509,6 +595,10 @@ int interface_lancer(void)
 {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(LARGEUR, HAUTEUR, "Suspicion – The AI Detective");
+    if (!IsWindowReady()) {
+        fprintf(stderr, "SUSPICION: impossible d'initialiser la fenetre graphique (OpenGL).\n");
+        return 1;
+    }
     SetWindowMinSize(640, 360);
     SetTargetFPS(60);
     SetExitKey(KEY_NULL);

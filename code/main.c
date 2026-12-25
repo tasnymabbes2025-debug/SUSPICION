@@ -19,7 +19,16 @@
 
 int main(void)
 {
-    return interface_lancer();
+    int rc = interface_lancer();
+#ifdef _WIN32
+    if (rc != 0) {
+        MessageBoxA(NULL,
+                    "Impossible d'initialiser l'interface graphique (OpenGL requis).",
+                    "SUSPICION - Erreur de demarrage",
+                    MB_OK | MB_ICONERROR);
+    }
+#endif
+    return rc;
 }
 
 #else  /* ================= VERSION CONSOLE ================= */
